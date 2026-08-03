@@ -10,39 +10,41 @@ A heads-up: the language you'll write in, Rego, looks unfamiliar at first. It's 
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 New tool for this lab:
 
-*   **OPA (Open Policy Agent)**, the engine that runs Rego policies. Get it from the official docs at https://www.openpolicyagent.org/docs, or grab the binary directly from https://github.com/open-policy-agent/opa/releases.
-    *   macOS: `brew install opa`
-    *   Linux: download `opa_linux_amd64_static`, `chmod +x` it, move it onto your PATH as `opa`.
-    *   Windows (Git Bash): download `opa_windows_amd64.exe`, rename it `opa.exe`, and put it on your PATH.
-    *   Confirm with `opa version` (you want `>= 0.60.0`).
+- **OPA (Open Policy Agent)**, the engine that runs Rego policies. Get it from the official docs at https://www.openpolicyagent.org/docs, or grab the binary directly from https://github.com/open-policy-agent/opa/releases.
+  - macOS: `brew install opa`
+  - Linux: download `opa_linux_amd64_static`, `chmod +x` it, move it onto your PATH as `opa`.
+  - Windows (Git Bash): download `opa_windows_amd64.exe`, rename it `opa.exe`, and put it on your PATH.
+  - Confirm with `opa version` (you want `>= 0.60.0`).
 
 Also useful: a GCP project (the fixture creates plan-only GCS buckets and a firewall) and the fact that you've seen `terraform show -json` output back in Lab 2.3 or 2.4. Substitute your project ID for `your-gcp-project`.
 
 ## Time and cost
 
-*   Time: 60 to 75 minutes. It's a new language; give yourself room.
-*   Cost: free. You only ever generate a `terraform plan`. Nothing is applied.
+- Time: 60 to 75 minutes. It's a new language; give yourself room.
+- Cost: free. You only ever generate a `terraform plan`. Nothing is applied.
 
 ## How to read a Rego rule (read this once)
 
 A compliance policy in Rego is a set of `deny` rules. Each one says: add a message to the `deny` set when all of these conditions are true. Here's the shape, annotated:
 
-    deny contains msg if {        # "add msg to the deny set when..."
-        some resource in input...  # ...there's a resource in the plan...
-        resource.type == "..."     # ...of this type...           (these lines are ANDed)
-        not has_cmek(resource)     # ...that fails this check...
-        msg := sprintf("...", [..]) # ...and here's the message to record.
-    }
+```
+deny contains msg if {        # "add msg to the deny set when..."
+    some resource in input...  # ...there's a resource in the plan...
+    resource.type == "..."     # ...of this type...           (these lines are ANDed)
+    not has_cmek(resource)     # ...that fails this check...
+    msg := sprintf("...", [..]) # ...and here's the message to record.
+}
+```
 
 Three things to hold onto:
 
-*   **Every line in the block is an AND.** The rule only fires when all conditions hold. If any line is false, this rule produces nothing.
-*   **`input` is the Terraform plan**, parsed into JSON. `input.planned_values.root_module.resources` is the list of resources Terraform intends to create. You're querying that structure.
-*   **An empty `deny` set means "compliant."** No messages, no violations. The whole game is writing rules that stay quiet on good infrastructure and speak up on bad.
+- **Every line in the block is an AND.** The rule only fires when all conditions hold. If any line is false, this rule produces nothing.
+- **`input` is the Terraform plan**, parsed into JSON. `input.planned_values.root_module.resources` is the list of resources Terraform intends to create. You're querying that structure.
+- **An empty `deny` set means "compliant."** No messages, no violations. The whole game is writing rules that stay quiet on good infrastructure and speak up on bad.
 
 That's enough to read everything below. You'll pick up the rest by doing it.
 
@@ -60,20 +62,22 @@ Every deny message names the resource *and* the NIST control. That's deliberate:
 
 Policies live at the repo root in `policies/`, which is exactly where your capstone expects them. The throwaway test infrastructure goes in a primitive.
 
-    cgep-labs/
-    ├── policies/
-    │   ├── sc28_encryption.rego
-    │   ├── ac3_no_public.rego
-    │   ├── cm6_required_tags.rego
-    │   ├── README.md
-    │   └── tests/
-    │       ├── sc28_encryption_test.rego
-    │       ├── ac3_no_public_test.rego
-    │       └── cm6_required_tags_test.rego
-    ├── terraform/primitives/policy-fixture/   ← plan-only test bed
-    │   └── main.tf
-    └── evidence/lab-3-3/
-        └── opa-test-results.json              ← filled in when you capture evidence
+```
+cgep-labs/
+├── policies/
+│   ├── sc28_encryption.rego
+│   ├── ac3_no_public.rego
+│   ├── cm6_required_tags.rego
+│   ├── README.md
+│   └── tests/
+│       ├── sc28_encryption_test.rego
+│       ├── ac3_no_public_test.rego
+│       └── cm6_required_tags_test.rego
+├── terraform/primitives/policy-fixture/   ← plan-only test bed
+│   └── main.tf
+└── evidence/lab-3-3/
+    └── opa-test-results.json              ← filled in when you capture evidence
+```
 
 ### Scaffold this lab's empty files
 
@@ -262,8 +266,8 @@ That `# METADATA` block at the top is the GRC bridge in code form. It ties this 
 
 Two details that confuse everyone the first time:
 
-*   **There are two `deny` rules that look identical.** The first checks buckets declared at the top level; the second recurses into `child_modules`, because when a bucket comes from a module (like your Lab 2.4 module), Terraform nests it under `child_modules` in the plan JSON, not in the top-level resources. Miss this and your policy silently ignores every module-wrapped resource.
-*   **`has_cmek` checks that the block exists, not that the key has a value.** At plan time, the KMS key ID is often "known after apply," so the JSON omits it. Requiring a populated string would wrongly fail correct code. The rule accepts any non-empty `encryption` block and only fails when it's missing or explicitly empty. That's the right semantics: the developer wired CMEK; the value resolves when it applies.
+- **There are two `deny` rules that look identical.** The first checks buckets declared at the top level; the second recurses into `child_modules`, because when a bucket comes from a module (like your Lab 2.4 module), Terraform nests it under `child_modules` in the plan JSON, not in the top-level resources. Miss this and your policy silently ignores every module-wrapped resource.
+- **`has_cmek` checks that the block exists, not that the key has a value.** At plan time, the KMS key ID is often "known after apply," so the JSON omits it. Requiring a populated string would wrongly fail correct code. The rule accepts any non-empty `encryption` block and only fails when it's missing or explicitly empty. That's the right semantics: the developer wired CMEK; the value resolves when it applies.
 
 ### Step 3: SC-28 tests
 
@@ -506,18 +510,20 @@ opa eval -d policies -i terraform/primitives/policy-fixture/plan.json data.compl
 
 Expected:
 
-    [
-      "[SC-28] google_storage_bucket.bad_no_cmek: missing customer-managed encryption key. Remediation: add encryption { default_kms_key_name = ... }."
-    ]
+```
+[
+  "[SC-28] google_storage_bucket.bad_no_cmek: missing customer-managed encryption key. Remediation: add encryption { default_kms_key_name = ... }."
+]
 
-    [
-      "[AC-3] google_compute_firewall.open_ssh: management port 22 open to 0.0.0.0/0. Remediation: narrow source_ranges or remove the rule.",
-      "[AC-3] google_storage_bucket.bad_public: bucket allows public access. Remediation: set uniform_bucket_level_access=true and public_access_prevention=\"enforced\"."
-    ]
+[
+  "[AC-3] google_compute_firewall.open_ssh: management port 22 open to 0.0.0.0/0. Remediation: narrow source_ranges or remove the rule.",
+  "[AC-3] google_storage_bucket.bad_public: bucket allows public access. Remediation: set uniform_bucket_level_access=true and public_access_prevention=\"enforced\"."
+]
 
-    [
-      "[CM-6] google_storage_bucket.bad_no_labels: missing required labels [\"compliance_scope\", \"environment\", \"managed_by\", \"project\"]. Remediation: add the missing labels to the resource."
-    ]
+[
+  "[CM-6] google_storage_bucket.bad_no_labels: missing required labels [\"compliance_scope\", \"environment\", \"managed_by\", \"project\"]. Remediation: add the missing labels to the resource."
+]
+```
 
 Read that carefully: each broken bucket is flagged exactly once, by the right control, and the good bucket is silent. That's a policy library doing its job.
 
@@ -552,17 +558,17 @@ There's nothing to tear down. The fixture is plan-only; you never applied it, so
 
 ## Portfolio submission checklist
 
-*   \[ ] `policies/` holds the three policies, each with a `# METADATA` block.
-*   \[ ] `policies/tests/` holds passing and failing fixtures for each policy.
-*   \[ ] `policies/README.md` lists each policy with its control, severity, and remediation.
-*   \[ ] `evidence/lab-3-3/opa-test-results.json` captures the test run.
+- [ ] `policies/` holds the three policies, each with a `# METADATA` block.
+- [ ] `policies/tests/` holds passing and failing fixtures for each policy.
+- [ ] `policies/README.md` lists each policy with its control, severity, and remediation.
+- [ ] `evidence/lab-3-3/opa-test-results.json` captures the test run.
 
 ## Troubleshooting
 
-*   **`rego_parse_error: yaml: mapping values are not allowed`** in a METADATA block: the YAML parser chokes on unquoted colons inside a value. Wrap the `description:` and `remediation:` values in double quotes.
-*   **A bucket you expected to flag passes.** Module-wrapped resources live under `child_modules[]`, not `root_module.resources`. The rules here recurse into both; if you write your own, do the same or you'll miss every module resource.
-*   **A CMEK bucket fails SC-28.** At plan time the key ID is "known after apply" and missing from the JSON. Don't require a populated key string; require the block to exist. The `has_cmek` predicate already does this.
-*   **`required - provided` throws a type error.** Both sides must be sets. `provided_labels` returns a set comprehension for exactly this reason.
+- **`rego_parse_error: yaml: mapping values are not allowed`** in a METADATA block: the YAML parser chokes on unquoted colons inside a value. Wrap the `description:` and `remediation:` values in double quotes.
+- **A bucket you expected to flag passes.** Module-wrapped resources live under `child_modules[]`, not `root_module.resources`. The rules here recurse into both; if you write your own, do the same or you'll miss every module resource.
+- **A CMEK bucket fails SC-28.** At plan time the key ID is "known after apply" and missing from the JSON. Don't require a populated key string; require the block to exist. The `has_cmek` predicate already does this.
+- **`required - provided` throws a type error.** Both sides must be sets. `provided_labels` returns a set comprehension for exactly this reason.
 
 ## How this feeds the rest of the course
 

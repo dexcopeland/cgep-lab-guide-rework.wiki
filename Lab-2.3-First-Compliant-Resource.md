@@ -26,17 +26,17 @@ You don't need to memorize the control IDs. You need to be able to point at a li
 
 ## Learning objectives
 
-*   Express NIST 800-53 controls as Terraform resources, and cite each control where it's enforced.
-*   Capture pre- and post-deploy compliance evidence as JSON instead of screenshots.
-*   Stand up the repository structure that every later lab (and your capstone) will reuse.
-*   Build a primitive that the rest of the course verifies automatically.
+- Express NIST 800-53 controls as Terraform resources, and cite each control where it's enforced.
+- Capture pre- and post-deploy compliance evidence as JSON instead of screenshots.
+- Stand up the repository structure that every later lab (and your capstone) will reuse.
+- Build a primitive that the rest of the course verifies automatically.
 
 ## Time and cost
 
-*   Time: 60 to 90 minutes the first time, because we're setting up your tools and your repo too. Closer to 20 minutes on a second pass.
-*   Cost: under one cent if you destroy the same day. Empty S3 buckets cost nothing to sit there. You pay fractions of a cent for the handful of API calls Terraform makes.
+- Time: 60 to 90 minutes the first time, because we're setting up your tools and your repo too. Closer to 20 minutes on a second pass.
+- Cost: under one cent if you destroy the same day. Empty S3 buckets cost nothing to sit there. You pay fractions of a cent for the handful of API calls Terraform makes.
 
-***
+---
 
 # Part 1: Set up your tools
 
@@ -58,21 +58,21 @@ Three more tools show up in later labs. You don't need them today, but here's wh
 |---|---|---|
 | **Google Cloud CLI (`gcloud`)** | Lab 2.4 (GCP) | https://cloud.google.com/sdk/docs/install |
 | **OPA (Open Policy Agent)** | Lab 3.3 (Rego policies) | https://www.openpolicyagent.org/docs and releases at https://github.com/open-policy-agent/opa/releases |
-| **Cosign** | Lab 2.5 / Lab 4.4 (signing evidence) | https://docs.sigstore.dev/cosign/system\_config/installation/ and releases at https://github.com/sigstore/cosign/releases |
+| **Cosign** | Lab 2.5 / Lab 4.4 (signing evidence) | https://docs.sigstore.dev/cosign/system_config/installation/ and releases at https://github.com/sigstore/cosign/releases |
 
 ## Windows users: set up Git Bash
 
 These guides are written in bash, the command language that ships with Mac and Linux. On Windows, the closest thing you'll already have is PowerShell, but PowerShell uses different syntax for a lot of these commands. Rather than translate every command, we standardize the whole cohort on **Git Bash**, which gives you a real bash terminal on Windows. When a guide says to run `mkdir -p terraform/primitives/compliant-s3`, you'll be able to paste it exactly as written.
 
-1.  Download and run the installer from https://git-scm.com/download/win. Accepting the default options at every screen is fine.
-2.  After it installs, you'll have a "Git Bash" entry in your Start menu. That's your terminal for these labs.
+1. Download and run the installer from https://git-scm.com/download/win. Accepting the default options at every screen is fine.
+2. After it installs, you'll have a "Git Bash" entry in your Start menu. That's your terminal for these labs.
 
 **Make Git Bash your default terminal in VS Code.** If you use VS Code (recommended), tell it to open Git Bash instead of PowerShell so your integrated terminal matches the guides:
 
-*   Open the Command Palette with `Ctrl+Shift+P`.
-*   Type `Terminal: Select Default Profile` and select it.
-*   Choose **Git Bash** from the list.
-*   Open a new terminal (`` Ctrl+` ``). It should now be a Git Bash prompt.
+- Open the Command Palette with `Ctrl+Shift+P`.
+- Type `Terminal: Select Default Profile` and select it.
+- Choose **Git Bash** from the list.
+- Open a new terminal (`` Ctrl+` ``). It should now be a Git Bash prompt.
 
 **Run this one config command before you do anything else.** Windows and Unix disagree about how lines end in text files, and that disagreement can silently corrupt shell scripts you'll write in later labs. This setting tells Git to leave your files alone:
 
@@ -84,8 +84,8 @@ git config --global core.autocrlf input
 
 You probably won't hit these in this lab, but they cause real head-scratching later, so file them away:
 
-*   **Mangled paths.** Git Bash tries to be helpful by converting anything that looks like a Unix path (starting with `/`) into a Windows path. That's great for filenames and wrong for things like S3 keys, ARNs, or `file:///...` arguments. If a command fails with a path that looks half-rewritten, run it again with `MSYS_NO_PATHCONV=1` in front, for example `MSYS_NO_PATHCONV=1 aws s3api ...`.
-*   **`sha256sum` vs `shasum`.** Git Bash ships `sha256sum`. macOS ships `shasum -a 256`. They compute the same hash; later lab scripts detect which one you have automatically.
+- **Mangled paths.** Git Bash tries to be helpful by converting anything that looks like a Unix path (starting with `/`) into a Windows path. That's great for filenames and wrong for things like S3 keys, ARNs, or `file:///...` arguments. If a command fails with a path that looks half-rewritten, run it again with `MSYS_NO_PATHCONV=1` in front, for example `MSYS_NO_PATHCONV=1 aws s3api ...`.
+- **`sha256sum` vs `shasum`.** Git Bash ships `sha256sum`. macOS ships `shasum -a 256`. They compute the same hash; later lab scripts detect which one you have automatically.
 
 ## Mac and Linux users
 
@@ -107,8 +107,8 @@ If any command isn't found, the tool either didn't install or isn't on your PATH
 
 Terraform doesn't log into AWS by itself. It borrows credentials from the AWS CLI. You need a working CLI profile before Terraform will do anything.
 
-*   If your sandbox uses a plain access key, run `aws configure` and paste in your key, secret, and default region (`us-east-1` for this lab).
-*   If your sandbox uses AWS SSO (also called IAM Identity Center), run `aws configure sso` and follow the browser prompts.
+- If your sandbox uses a plain access key, run `aws configure` and paste in your key, secret, and default region (`us-east-1` for this lab).
+- If your sandbox uses AWS SSO (also called IAM Identity Center), run `aws configure sso` and follow the browser prompts.
 
 Commands in this guide (and later labs) use `--profile default` so you can paste them as-is if you kept the usual AWS CLI profile name. **If you named your profile something else during `aws configure` or `aws configure sso`, replace `default` with that name** wherever you see `--profile default`.
 
@@ -120,7 +120,7 @@ aws sts get-caller-identity --profile default
 
 A JSON blob with your account ID means you're connected.
 
-***
+---
 
 # Part 2: Set up your repository
 
@@ -130,8 +130,8 @@ This is the part that tripped up the last cohort, so we're going to be explicit.
 
 You're building **one repository** called `cgep-labs`. It lives in two places at once:
 
-*   **On your machine**, as a folder you work in.
-*   **On GitHub**, as the published copy your instructor reviews.
+- **On your machine**, as a folder you work in.
+- **On GitHub**, as the published copy your instructor reviews.
 
 These aren't two different things. When you `git push`, your local folder becomes the GitHub copy, file for file. So when a guide talks about "the version that gets evaluated," it means your `cgep-labs` repo on GitHub, which is just your local folder after you've pushed it. There's no separate "submission" copy to assemble.
 
@@ -162,41 +162,43 @@ find terraform/primitives/compliant-s3 evidence/lab-2-3 -type f | sort
 
 Here's what you just created and what each folder is for:
 
-    cgep-labs/                        ← repository root. Everything lives under here.
-    │
-    ├── README.md                     ← what this repo is (you'll create this below)
-    ├── .gitignore                    ← tells Git which files NOT to publish
-    │
-    ├── terraform/                    ← all your infrastructure-as-code
-    │   ├── primitives/               ← standalone units you deploy directly
-    │   │   └── compliant-s3/         ← THIS lab lives here
-    │   │       ├── main.tf
-    │   │       ├── variables.tf
-    │   │       ├── outputs.tf
-    │   │       └── README.md
-    │   └── modules/                  ← reusable modules (Lab 2.4 fills this in)
-    │
-    ├── scripts/                      ← shared scripts (Lab 2.5 adds one here)
-    │
-    └── evidence/                     ← captured proof, one folder per lab
-        └── lab-2-3/                  ← THIS lab's evidence lands here
-            ├── plan.json             ← filled in when you capture evidence
-            └── state.json            ← filled in when you capture evidence
+```
+cgep-labs/                        ← repository root. Everything lives under here.
+│
+├── README.md                     ← what this repo is (you'll create this below)
+├── .gitignore                    ← tells Git which files NOT to publish
+│
+├── terraform/                    ← all your infrastructure-as-code
+│   ├── primitives/               ← standalone units you deploy directly
+│   │   └── compliant-s3/         ← THIS lab lives here
+│   │       ├── main.tf
+│   │       ├── variables.tf
+│   │       ├── outputs.tf
+│   │       └── README.md
+│   └── modules/                  ← reusable modules (Lab 2.4 fills this in)
+│
+├── scripts/                      ← shared scripts (Lab 2.5 adds one here)
+│
+└── evidence/                     ← captured proof, one folder per lab
+    └── lab-2-3/                  ← THIS lab's evidence lands here
+        ├── plan.json             ← filled in when you capture evidence
+        └── state.json            ← filled in when you capture evidence
+```
 
 Two ideas are doing all the work in this layout, and they're worth saying out loud:
 
-*   **Code and evidence are separate.** Your Terraform lives under `terraform/`. The proof you capture lives under `evidence/`, named by lab. A reviewer can find every artifact for Lab 2.3 in `evidence/lab-2-3/` without digging through your code. This separation is also why a later lab can capture evidence *from* an earlier lab's workspace; the workspace is always `terraform/.../<thing>`, and the evidence always lands in `evidence/lab-X-Y/`.
-*   **`primitives/` vs `modules/`.** A primitive is something you deploy as-is. A module is a reusable template that other code calls. This lab builds a primitive. Lab 2.4 builds your first module. Keeping them in separate folders keeps that distinction visible.
+- **Code and evidence are separate.** Your Terraform lives under `terraform/`. The proof you capture lives under `evidence/`, named by lab. A reviewer can find every artifact for Lab 2.3 in `evidence/lab-2-3/` without digging through your code. This separation is also why a later lab can capture evidence *from* an earlier lab's workspace; the workspace is always `terraform/.../<thing>`, and the evidence always lands in `evidence/lab-X-Y/`.
+- **`primitives/` vs `modules/`.** A primitive is something you deploy as-is. A module is a reusable template that other code calls. This lab builds a primitive. Lab 2.4 builds your first module. Keeping them in separate folders keeps that distinction visible.
 
 ## Add a `.gitignore` before you commit anything
 
 This step matters more than it looks. When Terraform runs, it creates files you must **not** publish to GitHub:
 
-*   `terraform.tfstate` and its backups: Terraform's record of what it built. It can contain sensitive values, and it's specific to your machine.
-*   The `.terraform/` directory: hundreds of megabytes of downloaded provider plugins. No one needs your copy.
-*   `.terraform.lock.hcl`: the provider dependency lock. It's useful in a long-lived production repo, but it's not part of this course's submission, so we keep it out to match the checklist exactly.
-*   `tfplan`: the saved binary plan from `terraform plan -out=tfplan`. It's scratch input for `apply`, not an artifact a reviewer wants.
-*   `*.tfvars`: where people often put secrets.
+- `terraform.tfstate` and its backups: Terraform's record of what it built. It can contain sensitive values, and it's specific to your machine.
+- The `.terraform/` directory: hundreds of megabytes of downloaded provider plugins. No one needs your copy.
+- `.terraform.lock.hcl`: the provider dependency lock. It's useful in a long-lived production repo, but it's not part of this course's submission, so we keep it out to match the checklist exactly.
+- `tfplan`: the saved binary plan from `terraform plan -out=tfplan`. It's scratch input for `apply`, not an artifact a reviewer wants.
+- `*.tfvars`: where people often put secrets.
 
 A `.gitignore` file tells Git to skip these. Open the empty **`.gitignore`** at the repo root (created in the scaffold above) and paste this in, or overwrite it from the terminal:
 
@@ -237,7 +239,7 @@ git push -u origin main
 
 From now on, finishing a lab means committing your new files and running `git push`. That published copy is what gets reviewed.
 
-***
+---
 
 # Part 3: Build the compliant bucket
 
@@ -247,19 +249,21 @@ Now the actual lab. Make sure you're in the repo root (`cgep-labs`) and your AWS
 
 You're building two buckets. The **primary bucket** is where data would go. The **log bucket** quietly records every access to the primary one. Both buckets enforce the same baseline: encryption, versioning, a full public-access block, and the required compliance tags.
 
-                    ┌──────────────────────────────┐
-       default_tags │  Project / Environment /     │
-       (provider)   │  ManagedBy / ComplianceScope │
-                    └───────────────┬──────────────┘
-                                    │  applied automatically to everything
-                 ┌──────────────────┴───────────────────┐
-                 ▼                                       ▼
-       ┌────────────────────┐                ┌──────────────────────┐
-       │ primary bucket     │  access logs   │ log bucket           │
-       │ AES256  (SC-28)    │ ──────────────▶│ receives logs (AU-3) │
-       │ versioning ON      │                │ AES256               │
-       │ public-block (AC-3)│                │ public-block (AC-3)  │
-       └────────────────────┘                └──────────────────────┘
+```
+                ┌──────────────────────────────┐
+   default_tags │  Project / Environment /     │
+   (provider)   │  ManagedBy / ComplianceScope │
+                └───────────────┬──────────────┘
+                                │  applied automatically to everything
+             ┌──────────────────┴───────────────────┐
+             ▼                                       ▼
+   ┌────────────────────┐                ┌──────────────────────┐
+   │ primary bucket     │  access logs   │ log bucket           │
+   │ AES256  (SC-28)    │ ──────────────▶│ receives logs (AU-3) │
+   │ versioning ON      │                │ AES256               │
+   │ public-block (AC-3)│                │ public-block (AC-3)  │
+   └────────────────────┘                └──────────────────────┘
+```
 
 The `default_tags` block at the top is a small trick that pays off all course long: it stamps the four required compliance tags onto every taggable resource automatically, so you can't forget them on one resource and quietly fail CM-6.
 
@@ -474,10 +478,10 @@ output "encryption_algorithm" {
 
 These three Terraform commands are the core loop you'll run for the rest of the course, so here's what each one does:
 
-*   `terraform init` downloads the AWS and random providers into `.terraform/` (the folder your `.gitignore` skips). Run it once per workspace, or any time you change providers.
-*   `terraform validate` checks your `.tf` files for syntax and obvious mistakes.
-*   `terraform plan` works out exactly what it would create, without creating anything. The `-out=tfplan` saves that plan to a file.
-*   `terraform apply` builds it. Passing the saved `tfplan` means it builds precisely what you just reviewed, no surprises.
+- `terraform init` downloads the AWS and random providers into `.terraform/` (the folder your `.gitignore` skips). Run it once per workspace, or any time you change providers.
+- `terraform validate` checks your `.tf` files for syntax and obvious mistakes.
+- `terraform plan` works out exactly what it would create, without creating anything. The `-out=tfplan` saves that plan to a file.
+- `terraform apply` builds it. Passing the saved `tfplan` means it builds precisely what you just reviewed, no surprises.
 
 Two of those steps need input from you. Look back at `variables.tf`: `project_name` and `environment` have no `default`, on purpose. They're the values stitched into your bucket names and compliance tags, so Terraform makes you choose them.
 
@@ -509,16 +513,18 @@ terraform apply -auto-approve tfplan
 
 You should see something like this at the end of `apply`:
 
-    Apply complete! Resources: 11 added, 0 changed, 0 destroyed.
+```
+Apply complete! Resources: 11 added, 0 changed, 0 destroyed.
 
-    Outputs:
+Outputs:
 
-    bucket_arn = "arn:aws:s3:::cgep-lab-dev-data-XXXXXXXX"
-    bucket_name = "cgep-lab-dev-data-XXXXXXXX"
-    encryption_algorithm = "AES256"
-    log_bucket_arn = "arn:aws:s3:::cgep-lab-dev-logs-XXXXXXXX"
+bucket_arn = "arn:aws:s3:::cgep-lab-dev-data-XXXXXXXX"
+bucket_name = "cgep-lab-dev-data-XXXXXXXX"
+encryption_algorithm = "AES256"
+log_bucket_arn = "arn:aws:s3:::cgep-lab-dev-logs-XXXXXXXX"
+```
 
-Eleven resources, four outputs. Your suffix will be different from anyone else's, which is the random\_id doing its job.
+Eleven resources, four outputs. Your suffix will be different from anyone else's, which is the random_id doing its job.
 
 ## Step 6: Capture your evidence
 
@@ -543,10 +549,10 @@ terraform -chdir=terraform/primitives/compliant-s3 show -json        > evidence/
 
 Either way, open `evidence/lab-2-3/state.json` and find your bucket. Reading it, you can point at the evidence for every control you set out to enforce:
 
-*   **SC-28** at `server_side_encryption_configuration[].rule[].apply_server_side_encryption_by_default[].sse_algorithm = "AES256"`
-*   **AC-3** in `public_access_block`, where all four flags read `true`
-*   **CM-6** in the four tags
-*   **AU-3** at `logging[].target_bucket`
+- **SC-28** at `server_side_encryption_configuration[].rule[].apply_server_side_encryption_by_default[].sse_algorithm = "AES256"`
+- **AC-3** in `public_access_block`, where all four flags read `true`
+- **CM-6** in the four tags
+- **AU-3** at `logging[].target_bucket`
 
 That file is machine-readable compliance evidence. It's the thing you hand over instead of a screenshot, and in Lab 3 a policy will read it automatically.
 
@@ -580,7 +586,7 @@ Expected output, trimmed:
 
 If any of the three comes back missing or wrong, the bucket isn't compliant. Fix the Terraform, re-apply, re-verify. That loop, fix the code rather than fix the resource by hand, is the production-correct instinct: in real life the code is the source of truth, and clicking around the console to patch something just means it drifts back the next time Terraform runs.
 
-***
+---
 
 ## Commit your work
 
@@ -637,31 +643,31 @@ Before you commit, open **`terraform/primitives/compliant-s3/README.md`** (scaff
 
 Your `cgep-labs` repo on GitHub should now contain:
 
-*   \[ ] `terraform/primitives/compliant-s3/main.tf`
-*   \[ ] `terraform/primitives/compliant-s3/variables.tf`
-*   \[ ] `terraform/primitives/compliant-s3/outputs.tf`
-*   \[ ] `terraform/primitives/compliant-s3/README.md`, one paragraph: "this module enforces SC-28, AU-3, AU-6, CM-6, AC-3 on a single S3 bucket."
-*   \[ ] `evidence/lab-2-3/plan.json`
-*   \[ ] `evidence/lab-2-3/state.json`
-*   \[ ] No `.terraform/` directory, `.terraform.lock.hcl`, `tfplan`, or `*.tfstate` files committed (your `.gitignore` handles this; double-check with `git status`).
-*   \[ ] Live AWS resources destroyed once your evidence was committed (`terraform destroy` ran clean). Your committed evidence stays in the repo regardless.
+- [ ] `terraform/primitives/compliant-s3/main.tf`
+- [ ] `terraform/primitives/compliant-s3/variables.tf`
+- [ ] `terraform/primitives/compliant-s3/outputs.tf`
+- [ ] `terraform/primitives/compliant-s3/README.md`, one paragraph: "this module enforces SC-28, AU-3, AU-6, CM-6, AC-3 on a single S3 bucket."
+- [ ] `evidence/lab-2-3/plan.json`
+- [ ] `evidence/lab-2-3/state.json`
+- [ ] No `.terraform/` directory, `.terraform.lock.hcl`, `tfplan`, or `*.tfstate` files committed (your `.gitignore` handles this; double-check with `git status`).
+- [ ] Live AWS resources destroyed once your evidence was committed (`terraform destroy` ran clean). Your committed evidence stays in the repo regardless.
 
 ## Troubleshooting
 
-*   **`BucketAlreadyExists`.** S3 bucket names are globally unique. The `random_id` suffix should prevent this; if you set `bucket_suffix` by hand, pick something more unique.
-*   **`AccessDenied` writing to the log bucket.** The log bucket needs the `log-delivery-write` ACL, which requires `aws_s3_bucket_ownership_controls` set to `BucketOwnerPreferred` *first*. The `depends_on` in Step 4 sequences this for you, so don't remove it.
-*   **`failed to find SSO session section`.** Terraform's AWS provider doesn't always parse SSO config the way the CLI does. Run `eval "$(aws configure export-credentials --profile default --format env)"` before your Terraform commands.
-*   **Terraform state lock errors.** Usually a leftover from an interrupted run. Run `terraform force-unlock <lock-id>` only if you're sure no one else is applying.
-*   **Region mismatch / `NoSuchBucket` on a verify command.** Your profile may default to a different region than the provider's `us-east-1`. Add `--region us-east-1` to the `aws s3api` command.
-*   **(Windows) a command fails with a path that looks half-converted.** Git Bash rewrote a `/`-leading argument. Re-run with `MSYS_NO_PATHCONV=1` in front of the command.
-*   **(Windows) shell scripts behaving strangely after editing.** Confirm you ran `git config --global core.autocrlf input`. Line-ending conversion is the usual culprit.
+- **`BucketAlreadyExists`.** S3 bucket names are globally unique. The `random_id` suffix should prevent this; if you set `bucket_suffix` by hand, pick something more unique.
+- **`AccessDenied` writing to the log bucket.** The log bucket needs the `log-delivery-write` ACL, which requires `aws_s3_bucket_ownership_controls` set to `BucketOwnerPreferred` *first*. The `depends_on` in Step 4 sequences this for you, so don't remove it.
+- **`failed to find SSO session section`.** Terraform's AWS provider doesn't always parse SSO config the way the CLI does. Run `eval "$(aws configure export-credentials --profile default --format env)"` before your Terraform commands.
+- **Terraform state lock errors.** Usually a leftover from an interrupted run. Run `terraform force-unlock <lock-id>` only if you're sure no one else is applying.
+- **Region mismatch / `NoSuchBucket` on a verify command.** Your profile may default to a different region than the provider's `us-east-1`. Add `--region us-east-1` to the `aws s3api` command.
+- **(Windows) a command fails with a path that looks half-converted.** Git Bash rewrote a `/`-leading argument. Re-run with `MSYS_NO_PATHCONV=1` in front of the command.
+- **(Windows) shell scripts behaving strangely after editing.** Confirm you ran `git config --global core.autocrlf input`. Line-ending conversion is the usual culprit.
 
 ## How this feeds the rest of the course
 
 This is your first compliant primitive. By the end of the course you'll have a dozen, and they'll all share the structure you just built.
 
-*   **Chapter 3:** you'll write Rego policies that read this exact `plan.json` and prove each control is in place. The `state.json` becomes a continuous-evaluation input.
-*   **Chapter 4:** the `terraform plan` plus `show -json` ritual you ran by hand becomes a step in a CI pipeline. The `evidence/lab-2-3/` artifacts are the seed of the signed evidence bundles your pipeline will produce.
-*   **Chapter 6:** you'll write an OSCAL Component Definition for this module. SC-28's implementation will point at `evidence/lab-2-3/state.json`. An assessor reads the OSCAL, follows the link, and sees the same JSON you just generated. The audit becomes a matter of following links rather than scheduling a screen-share.
+- **Chapter 3:** you'll write Rego policies that read this exact `plan.json` and prove each control is in place. The `state.json` becomes a continuous-evaluation input.
+- **Chapter 4:** the `terraform plan` plus `show -json` ritual you ran by hand becomes a step in a CI pipeline. The `evidence/lab-2-3/` artifacts are the seed of the signed evidence bundles your pipeline will produce.
+- **Chapter 6:** you'll write an OSCAL Component Definition for this module. SC-28's implementation will point at `evidence/lab-2-3/state.json`. An assessor reads the OSCAL, follows the link, and sees the same JSON you just generated. The audit becomes a matter of following links rather than scheduling a screen-share.
 
 That's the arc. A bucket today, a self-evidencing compliance pipeline by the end. You've built the first piece and, just as importantly, the shape that holds all the rest.

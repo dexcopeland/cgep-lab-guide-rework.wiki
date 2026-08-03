@@ -8,7 +8,7 @@ For the GRC folks, these three services are where "continuous monitoring" stops 
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 You need an AWS account where you have admin or near-admin rights, and Terraform `>= 1.6`. Check whether Security Hub is already on before you start, so you don't disturb an existing setup: `aws securityhub describe-hub --profile default`. Commands in this lab use `--profile default`; if you named your profile something else in Lab 2.3, replace `default` with that name.
 
@@ -18,22 +18,24 @@ This lab is self-contained: it deploys its own baseline and doesn't depend on an
 
 > **This lab costs real money.** Unlike every lab before it, the services here bill while they run. Read this before you apply.
 
-*   **CloudTrail:** management events are free, and this lab doesn't enable the paid data events.
-*   **Security Hub:** roughly $0.001 per security check per month. The NIST 800-53 standard is about 300 checks, so a quiet single-account lab is under $1/month, but a month of leaving it on with multiple standards is more like $5 to $8.
-*   **AWS Config:** about $2/month per recorder plus a tiny per-evaluation charge. This lab treats Config as optional, partly for cost and partly because org accounts often block it (more below).
+- **CloudTrail:** management events are free, and this lab doesn't enable the paid data events.
+- **Security Hub:** roughly $0.001 per security check per month. The NIST 800-53 standard is about 300 checks, so a quiet single-account lab is under $1/month, but a month of leaving it on with multiple standards is more like $5 to $8.
+- **AWS Config:** about $2/month per recorder plus a tiny per-evaluation charge. This lab treats Config as optional, partly for cost and partly because org accounts often block it (more below).
 
 If you destroy within an hour of applying, expect under $1 total. The single highest-impact thing you can do to stop ongoing cost is to unsubscribe the Security Hub standards, since Hub itself is free and the standards' checks are what bill. Budget 60 to 90 minutes, most of it waiting for findings to populate.
 
 ## Architecture
 
-       CloudTrail (multi-region, mgmt events)  ─▶  S3 bucket (logs)
-            AU-2 / AU-12 / AU-10 (log-file validation)
+```
+   CloudTrail (multi-region, mgmt events)  ─▶  S3 bucket (logs)
+        AU-2 / AU-12 / AU-10 (log-file validation)
 
-       AWS Config recorder ─▶ S3 bucket          (optional; an org SCP may block it)
-            CM-2 / CM-6 / CM-8
+   AWS Config recorder ─▶ S3 bucket          (optional; an org SCP may block it)
+        CM-2 / CM-6 / CM-8
 
-       Security Hub (NIST 800-53 + FSBP)  ◀─ findings from Config, GuardDuty, native checks
-            RA-5 / SI-4
+   Security Hub (NIST 800-53 + FSBP)  ◀─ findings from Config, GuardDuty, native checks
+        RA-5 / SI-4
+```
 
 ## Why native baselines instead of a shiny vendor tool
 
@@ -45,18 +47,20 @@ Plenty of vendors will sell you a polished security console. CloudTrail, Config,
 
 Account-level baselines are conceptually distinct from the deployable primitives and reusable modules, so they get their own area:
 
-    cgep-labs/
-    ├── terraform/
-    │   └── baselines/
-    │       └── aws/
-    │           ├── main.tf
-    │           ├── cloudtrail.tf
-    │           ├── security_hub.tf
-    │           ├── variables.tf
-    │           ├── outputs.tf
-    │           └── README.md
-    └── evidence/lab-5-2/
-        └── security-hub-findings.json   ← filled in when you capture evidence
+```
+cgep-labs/
+├── terraform/
+│   └── baselines/
+│       └── aws/
+│           ├── main.tf
+│           ├── cloudtrail.tf
+│           ├── security_hub.tf
+│           ├── variables.tf
+│           ├── outputs.tf
+│           └── README.md
+└── evidence/lab-5-2/
+    └── security-hub-findings.json   ← filled in when you capture evidence
+```
 
 ### Scaffold this lab's empty files
 
@@ -230,8 +234,10 @@ terraform import aws_securityhub_account.this "$ACCOUNT_ID"
 
 Config is the third service, but in org-managed accounts it's frequently centralized and blocked for member accounts by a service control policy that denies `config:*`. If you try to deploy a Config recorder and see:
 
-    AccessDeniedException: ... not authorized to perform: config:PutConfigurationRecorder
-    ... with an explicit deny in a service control policy
+```
+AccessDeniedException: ... not authorized to perform: config:PutConfigurationRecorder
+... with an explicit deny in a service control policy
+```
 
 then Config is managed elsewhere in your org, and you should leave it out of this lab. Here's the elegant part: when Config is missing, Security Hub raises a CRITICAL finding titled "AWS Config should be enabled and use the service-linked role for resource recording." That finding *is* evidence. Your account is reporting on its own gap, in machine-readable form, without you writing a word. For a GRC engineer, a system that documents its own deficiencies is exactly the goal.
 
@@ -299,10 +305,10 @@ This JSON is exactly the kind of artifact your Lab 4.4 signing step uploads to t
 
 ## Verification
 
-*   `aws cloudtrail get-trail-status` returns `"IsLogging": true`.
-*   `aws securityhub describe-hub` returns the hub ARN.
-*   At least one finding appears within 30 minutes.
-*   `evidence/lab-5-2/security-hub-findings.json` is captured and non-empty.
+- `aws cloudtrail get-trail-status` returns `"IsLogging": true`.
+- `aws securityhub describe-hub` returns the hub ARN.
+- At least one finding appears within 30 minutes.
+- `evidence/lab-5-2/security-hub-findings.json` is captured and non-empty.
 
 Before you commit, open **`terraform/baselines/aws/README.md`** (scaffolded empty) and map each service to its controls: AU-2/AU-12/AU-10 (CloudTrail), RA-5/SI-4 (Security Hub), CM-2/CM-6/CM-8 (Config, if present).
 
@@ -333,17 +339,17 @@ The CloudTrail bucket holds the trail's own log objects; `force_destroy = true` 
 
 ## Portfolio submission checklist
 
-*   \[ ] `terraform/baselines/aws/` committed with `cloudtrail.tf`, `security_hub.tf`, `main.tf`, `variables.tf`, `outputs.tf`, `README.md` (and `config.tf` if your account allowed it).
-*   \[ ] The README maps services to controls: AU-2/AU-12/AU-10 (CloudTrail), RA-5/SI-4 (Security Hub), CM-2/CM-6/CM-8 (Config).
-*   \[ ] `evidence/lab-5-2/security-hub-findings.json` captured. If you signed it via the Lab 2.5 capture script, note the vault VersionId in the README.
+- [ ] `terraform/baselines/aws/` committed with `cloudtrail.tf`, `security_hub.tf`, `main.tf`, `variables.tf`, `outputs.tf`, `README.md` (and `config.tf` if your account allowed it).
+- [ ] The README maps services to controls: AU-2/AU-12/AU-10 (CloudTrail), RA-5/SI-4 (Security Hub), CM-2/CM-6/CM-8 (Config).
+- [ ] `evidence/lab-5-2/security-hub-findings.json` captured. If you signed it via the Lab 2.5 capture script, note the vault VersionId in the README.
 
 ## Troubleshooting
 
-*   **`InsufficientS3BucketPolicyException` on CloudTrail.** The bucket policy is missing the `aws:SourceArn` condition. Both statements above include it; keep them if you adapt the policy.
-*   **`ResourceConflictException: Account is already subscribed to Security Hub`.** Something enabled it first. Import with your account ID from `aws sts get-caller-identity` and re-apply.
-*   **`explicit deny in a service control policy` for Config.** Your account is org-managed and Config is centralized. Leave Config out; the Security Hub "Config should be enabled" finding is your evidence of the gap.
-*   **No findings after 30 minutes.** The first wave is batched. Confirm the subscriptions applied with `aws securityhub get-enabled-standards`.
-*   **Config recorder name conflict.** Only one recorder per region. Delete the existing one before re-applying.
+- **`InsufficientS3BucketPolicyException` on CloudTrail.** The bucket policy is missing the `aws:SourceArn` condition. Both statements above include it; keep them if you adapt the policy.
+- **`ResourceConflictException: Account is already subscribed to Security Hub`.** Something enabled it first. Import with your account ID from `aws sts get-caller-identity` and re-apply.
+- **`explicit deny in a service control policy` for Config.** Your account is org-managed and Config is centralized. Leave Config out; the Security Hub "Config should be enabled" finding is your evidence of the gap.
+- **No findings after 30 minutes.** The first wave is batched. Confirm the subscriptions applied with `aws securityhub get-enabled-standards`.
+- **Config recorder name conflict.** Only one recorder per region. Delete the existing one before re-applying.
 
 ## How this feeds the capstone
 

@@ -8,38 +8,40 @@ For the GRC folks, this is the difference between a detective control (catch it 
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 You need:
 
-*   A GCP project you own with billing on, and these APIs enabled: `cloudkms.googleapis.com`, `iam.googleapis.com`, `cloudresourcemanager.googleapis.com`, and `orgpolicy.googleapis.com`.
-*   Roles: `roles/orgpolicy.policyAdmin`, `roles/iam.workloadIdentityPoolAdmin`, `roles/logging.admin` (a project owner can grant these at project scope).
-*   `gcloud` authenticated both ways: `gcloud auth login` and `gcloud auth application-default login` (Terraform reads the second).
-*   Terraform `>= 1.6`.
+- A GCP project you own with billing on, and these APIs enabled: `cloudkms.googleapis.com`, `iam.googleapis.com`, `cloudresourcemanager.googleapis.com`, and `orgpolicy.googleapis.com`.
+- Roles: `roles/orgpolicy.policyAdmin`, `roles/iam.workloadIdentityPoolAdmin`, `roles/logging.admin` (a project owner can grant these at project scope).
+- `gcloud` authenticated both ways: `gcloud auth login` and `gcloud auth application-default login` (Terraform reads the second).
+- Terraform `>= 1.6`.
 
 Substitute your project ID for `your-gcp-project` and your GitHub repo (`<your-github-org>/cgep-labs`, or whichever repo will assume the WIF identity) wherever those placeholders appear. This lab is self-contained; it deploys its own baseline and depends on no earlier lab's live resources.
 
 ## Time and cost
 
-*   Time: 75 to 90 minutes, much of it waiting for Org Policy to propagate (5 to 10 minutes per change).
-*   Cost: Org Policy and WIF are free. Data Access logs cost about $0.50/GB ingested plus log storage, which is pennies on an empty project. Security Command Center Standard is free; Premium isn't used here.
+- Time: 75 to 90 minutes, much of it waiting for Org Policy to propagate (5 to 10 minutes per change).
+- Cost: Org Policy and WIF are free. Data Access logs cost about $0.50/GB ingested plus log storage, which is pennies on an empty project. Security Command Center Standard is free; Premium isn't used here.
 
 ## Architecture
 
-       project (your-gcp-project)
-       ─────────────────────────
-       Org Policy (REJECT at the API call):
-         storage.uniformBucketLevelAccess = TRUE      (CM-6)
-         iam.disableServiceAccountKeyCreation = TRUE  (AC-2)
-         compute.requireOsLogin = TRUE                (AC-3)
+```
+   project (your-gcp-project)
+   ─────────────────────────
+   Org Policy (REJECT at the API call):
+     storage.uniformBucketLevelAccess = TRUE      (CM-6)
+     iam.disableServiceAccountKeyCreation = TRUE  (AC-2)
+     compute.requireOsLogin = TRUE                (AC-3)
 
-       Workload Identity Federation:
-         pool + provider trusting GitHub's OIDC
-         bound to one repo via attribute_condition
-         mapped to a read-only service account
+   Workload Identity Federation:
+     pool + provider trusting GitHub's OIDC
+     bound to one repo via attribute_condition
+     mapped to a read-only service account
 
-       Data Access audit logs (per service, off by default):
-         storage / cloudkms / iam  →  DATA_READ + DATA_WRITE + ADMIN_READ
+   Data Access audit logs (per service, off by default):
+     storage / cloudkms / iam  →  DATA_READ + DATA_WRITE + ADMIN_READ
+```
 
 ## Why identity-first
 
@@ -49,16 +51,18 @@ GCP's bet is that the smallest unit of security is the principal, not the resour
 
 ### Where these files live
 
-    cgep-labs/
-    ├── terraform/baselines/gcp/
-    │   ├── main.tf
-    │   ├── org_policy.tf
-    │   ├── wif.tf          ← also holds the two outputs used in verify/demo
-    │   ├── audit_logs.tf
-    │   ├── variables.tf
-    │   └── README.md
-    └── evidence/lab-5-4/
-        └── iam-policy.json   ← filled in when you capture evidence
+```
+cgep-labs/
+├── terraform/baselines/gcp/
+│   ├── main.tf
+│   ├── org_policy.tf
+│   ├── wif.tf          ← also holds the two outputs used in verify/demo
+│   ├── audit_logs.tf
+│   ├── variables.tf
+│   └── README.md
+└── evidence/lab-5-4/
+    └── iam-policy.json   ← filled in when you capture evidence
+```
 
 ### Scaffold this lab's empty files
 
@@ -279,9 +283,11 @@ gcloud iam service-accounts keys create /tmp/key.json \
 
 Expected:
 
-    ERROR: (gcloud.iam.service-accounts.keys.create) FAILED_PRECONDITION:
-    Key creation is not allowed on this service account.
-    constraint iam.disableServiceAccountKeyCreation
+```
+ERROR: (gcloud.iam.service-accounts.keys.create) FAILED_PRECONDITION:
+Key creation is not allowed on this service account.
+constraint iam.disableServiceAccountKeyCreation
+```
 
 Sit with this for a moment, because it's the whole point of the lab. The control didn't surface three hours later as a finding to triage. The forbidden action simply did not happen. That refusal at the API is the strongest layer in defense-in-depth: there's nothing to remediate because there's nothing to remediate.
 
@@ -349,23 +355,23 @@ terraform destroy -auto-approve \
 
 Two things to know:
 
-1.  WIF pools enter a 30-day soft-delete. You can't recreate one with the same `workload_identity_pool_id` until that expires (or you `undelete` and then delete with `--purge`).
-2.  Turning off Org Policy enforcement doesn't retroactively change resources you already created. A bucket made with uniform access stays that way; the policy just stops blocking new violations.
+1. WIF pools enter a 30-day soft-delete. You can't recreate one with the same `workload_identity_pool_id` until that expires (or you `undelete` and then delete with `--purge`).
+2. Turning off Org Policy enforcement doesn't retroactively change resources you already created. A bucket made with uniform access stays that way; the policy just stops blocking new violations.
 
 ## Portfolio submission checklist
 
-*   \[ ] `terraform/baselines/gcp/` committed (split files or one `main.tf`).
-*   \[ ] A demo GitHub Actions workflow that authenticates via WIF, with no service-account JSON key anywhere in the repo.
-*   \[ ] `evidence/lab-5-4/iam-policy.json` capturing the Data Access logs config.
-*   \[ ] README notes the "Data Access logs are off by default" lesson.
+- [ ] `terraform/baselines/gcp/` committed (split files or one `main.tf`).
+- [ ] A demo GitHub Actions workflow that authenticates via WIF, with no service-account JSON key anywhere in the repo.
+- [ ] `evidence/lab-5-4/iam-policy.json` capturing the Data Access logs config.
+- [ ] README notes the "Data Access logs are off by default" lesson.
 
 ## Troubleshooting
 
-*   **Org Policy propagation latency.** First-apply changes can take 5 to 10 minutes. A forbidden action attempted immediately after apply may briefly slip through; wait, then test.
-*   **`PERMISSION_DENIED` creating the WIF provider.** You need `roles/iam.workloadIdentityPoolAdmin`, which `Owner` alone doesn't include.
-*   **WIF condition mismatch.** `assertion.repository` is the literal `OWNER/REPO`. Case, spelling, and the slash all matter. An opaque `PERMISSION_DENIED` from `auth@v2` usually means the condition doesn't match your repo.
-*   **Data Access log cost.** A busy project can ingest gigabytes a day. Start with `storage.googleapis.com` only before enabling KMS and IAM.
-*   **`policySpec is not supported`.** Enable the v2 Org Policy API: `gcloud services enable orgpolicy.googleapis.com`.
+- **Org Policy propagation latency.** First-apply changes can take 5 to 10 minutes. A forbidden action attempted immediately after apply may briefly slip through; wait, then test.
+- **`PERMISSION_DENIED` creating the WIF provider.** You need `roles/iam.workloadIdentityPoolAdmin`, which `Owner` alone doesn't include.
+- **WIF condition mismatch.** `assertion.repository` is the literal `OWNER/REPO`. Case, spelling, and the slash all matter. An opaque `PERMISSION_DENIED` from `auth@v2` usually means the condition doesn't match your repo.
+- **Data Access log cost.** A busy project can ingest gigabytes a day. Start with `storage.googleapis.com` only before enabling KMS and IAM.
+- **`policySpec is not supported`.** Enable the v2 Org Policy API: `gcloud services enable orgpolicy.googleapis.com`.
 
 ## How this feeds the capstone
 

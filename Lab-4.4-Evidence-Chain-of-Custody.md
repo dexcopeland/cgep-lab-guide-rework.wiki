@@ -8,13 +8,13 @@ For the GRC folks, this is chain of custody turned from a paragraph in a policy 
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first. This lab continues directly from Labs 2.5 and 4.3.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first. This lab continues directly from Labs 2.5 and 4.3.
 
 You need:
 
-*   **Cosign** installed locally for verification (`cosign version` reports `>= 2.0`). Official install: https://docs.sigstore.dev/cosign/system\_config/installation/
-*   Your Lab 4.3 workflow (`grc-gate.yml`) committed and working.
-*   The Lab 2.5 vault. On a fresh day it was destroyed, so redeploy it in Step 0 below.
+- **Cosign** installed locally for verification (`cosign version` reports `>= 2.0`). Official install: https://docs.sigstore.dev/cosign/system_config/installation/
+- Your Lab 4.3 workflow (`grc-gate.yml`) committed and working.
+- The Lab 2.5 vault. On a fresh day it was destroyed, so redeploy it in Step 0 below.
 
 > Commands below use `--profile default`. If you named your AWS CLI profile something else in Lab 2.3, replace `default` with that name.
 
@@ -22,17 +22,17 @@ You need:
 
 ## Time and cost
 
-*   Time: about 60 minutes.
-*   Cost: free. Sigstore is free; the S3 storage is fractions of a cent.
+- Time: about 60 minutes.
+- Cost: free. Sigstore is free; the S3 storage is fractions of a cent.
 
 ## Chain of custody, in four properties
 
 Hold these four words in your head, because everything in this lab maps to one of them:
 
-*   **Authenticity:** the evidence came from who it claims to (a specific repo's workflow).
-*   **Integrity:** the evidence hasn't changed since it was produced.
-*   **Timeliness:** there's a trustworthy record of *when* it was produced.
-*   **Preservation:** it's still there, protected, when someone comes looking.
+- **Authenticity:** the evidence came from who it claims to (a specific repo's workflow).
+- **Integrity:** the evidence hasn't changed since it was produced.
+- **Timeliness:** there's a trustworthy record of *when* it was produced.
+- **Preservation:** it's still there, protected, when someone comes looking.
 
 Lab 2.5 gave you preservation (Object Lock). This lab adds authenticity, integrity, and timeliness through signing. Miss any one and you have a story, not a chain.
 
@@ -42,35 +42,39 @@ Normally signing means managing private keys, which is its own security headache
 
 ## Architecture
 
-      PR run (Lab 4.3)
-         │  produces evidence files
-         ▼
-      bundle into one tar.gz  ─▶  hash it (SHA-256)
-         │
-         ▼
-      cosign sign-blob (keyless, via GitHub OIDC)
-         │   Fulcio issues a short-lived cert
-         │   Rekor logs the signature + timestamp
-         ▼
-      upload bundle + .sha256 + .sig.bundle + receipt.json
-         to s3://VAULT/runs/<run_id>/   (Object Lock applies retention)
-         │
-         ▼
-      auditor runs verify-evidence.sh <run_id>:
-         ├── recompute SHA-256 matches          → integrity
-         ├── cosign verify-blob succeeds         → authenticity + timeliness
-         └── retention not expired               → preservation
-         → "CHAIN INTACT"
+```
+  PR run (Lab 4.3)
+     │  produces evidence files
+     ▼
+  bundle into one tar.gz  ─▶  hash it (SHA-256)
+     │
+     ▼
+  cosign sign-blob (keyless, via GitHub OIDC)
+     │   Fulcio issues a short-lived cert
+     │   Rekor logs the signature + timestamp
+     ▼
+  upload bundle + .sha256 + .sig.bundle + receipt.json
+     to s3://VAULT/runs/<run_id>/   (Object Lock applies retention)
+     │
+     ▼
+  auditor runs verify-evidence.sh <run_id>:
+     ├── recompute SHA-256 matches          → integrity
+     ├── cosign verify-blob succeeds         → authenticity + timeliness
+     └── retention not expired               → preservation
+     → "CHAIN INTACT"
+```
 
 ## Where these files live
 
-    cgep-labs/
-    ├── .github/workflows/
-    │   └── grc-gate.yml              ← edit: add Cosign + sign/upload + enforce-gate
-    ├── scripts/
-    │   └── verify-evidence.sh        ← new in this lab
-    └── evidence/lab-4-4/
-        └── receipt.json              ← filled in after a signed run
+```
+cgep-labs/
+├── .github/workflows/
+│   └── grc-gate.yml              ← edit: add Cosign + sign/upload + enforce-gate
+├── scripts/
+│   └── verify-evidence.sh        ← new in this lab
+└── evidence/lab-4-4/
+    └── receipt.json              ← filled in after a signed run
+```
 
 You already have `grc-gate.yml` from Lab 4.3 and the vault from Lab 2.5. This lab adds the verify script and extends the workflow.
 
@@ -279,9 +283,11 @@ EVIDENCE_VAULT="$VAULT" bash scripts/verify-evidence.sh "$RUN_ID" --profile defa
 
 You're looking for, at the very end:
 
-    Verified OK
-    ...
-    CHAIN INTACT for run <run-id>
+```
+Verified OK
+...
+CHAIN INTACT for run <run-id>
+```
 
 `Verified OK` is Cosign confirming the signature matches the bundle and the Rekor entry exists. `CHAIN INTACT` is your script confirming all three checks passed.
 
@@ -324,17 +330,17 @@ git push
 
 ## Verification
 
-*   The vault holds a bundle, its `.sha256`, its `.sig.bundle`, and a `receipt.json` for at least one run.
-*   `verify-evidence.sh <run_id>` exits 0 with `CHAIN INTACT`.
-*   Tampering with the bundle and re-running exits non-zero on the integrity check.
+- The vault holds a bundle, its `.sha256`, its `.sig.bundle`, and a `receipt.json` for at least one run.
+- `verify-evidence.sh <run_id>` exits 0 with `CHAIN INTACT`.
+- Tampering with the bundle and re-running exits non-zero on the integrity check.
 
 ## Portfolio submission checklist
 
-*   \[ ] `grc-gate.yml` has the Cosign install, the bundle/sign/upload step, and the final enforce-gate step.
-*   \[ ] `scripts/verify-evidence.sh` committed and executable.
-*   \[ ] At least one run's full signed bundle visible in the vault.
-*   \[ ] `evidence/lab-4-4/receipt.json` committed (copied from the signing step).
-*   \[ ] A `WRITEUP.md` section mapping each of the four chain properties to the artifact that proves it.
+- [ ] `grc-gate.yml` has the Cosign install, the bundle/sign/upload step, and the final enforce-gate step.
+- [ ] `scripts/verify-evidence.sh` committed and executable.
+- [ ] At least one run's full signed bundle visible in the vault.
+- [ ] `evidence/lab-4-4/receipt.json` committed (copied from the signing step).
+- [ ] A `WRITEUP.md` section mapping each of the four chain properties to the artifact that proves it.
 
 ## Cleanup
 
@@ -342,11 +348,11 @@ Don't clean the vault on purpose; the point of retention is that evidence outliv
 
 ## Troubleshooting
 
-*   **`cosign sign-blob: failed to get OIDC token` in CI.** The job needs `permissions: id-token: write`. Without it Sigstore can't issue a certificate.
-*   **`cosign verify-blob` fails on certificate identity.** The script uses a permissive `--certificate-identity-regexp '.*'`. For stricter checks, replace it with the exact workflow subject, for example `^https://github.com/OWNER/REPO/.github/workflows/grc-gate.yml@refs/heads/main$`.
-*   **Rekor lag.** The public transparency log can trail the signing call by about a second. Verifying microseconds after signing can miss the entry. CI naturally waits; this only bites on a laptop loop.
-*   **403 on the second upload.** Object Lock blocks overwriting an existing key. Each run lands under a unique `runs/<run_id>` prefix, so a fresh run avoids this; don't reuse a run ID.
-*   **`Need sha256sum or shasum`.** Neither hashing tool is on your PATH. Git Bash and Ubuntu include `sha256sum`; macOS includes `shasum`. Confirm with `command -v sha256sum` or `command -v shasum`.
+- **`cosign sign-blob: failed to get OIDC token` in CI.** The job needs `permissions: id-token: write`. Without it Sigstore can't issue a certificate.
+- **`cosign verify-blob` fails on certificate identity.** The script uses a permissive `--certificate-identity-regexp '.*'`. For stricter checks, replace it with the exact workflow subject, for example `^https://github.com/OWNER/REPO/.github/workflows/grc-gate.yml@refs/heads/main$`.
+- **Rekor lag.** The public transparency log can trail the signing call by about a second. Verifying microseconds after signing can miss the entry. CI naturally waits; this only bites on a laptop loop.
+- **403 on the second upload.** Object Lock blocks overwriting an existing key. Each run lands under a unique `runs/<run_id>` prefix, so a fresh run avoids this; don't reuse a run ID.
+- **`Need sha256sum or shasum`.** Neither hashing tool is on your PATH. Git Bash and Ubuntu include `sha256sum`; macOS includes `shasum`. Confirm with `command -v sha256sum` or `command -v shasum`.
 
 ## How this feeds the capstone
 

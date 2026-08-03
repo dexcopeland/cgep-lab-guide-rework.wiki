@@ -8,14 +8,14 @@ For the GRC folks, this is the moment "the policy" becomes cloud-portable: SC-28
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 New tool for this lab:
 
-*   **Conftest**, a utility built on OPA that runs Rego policies against structured config (like a Terraform plan) and returns a pass/fail exit code, which is exactly what a CI gate needs. Official install: https://www.conftest.dev/install/ (releases at https://github.com/open-policy-agent/conftest/releases).
-    *   macOS: `brew install conftest`
-    *   Linux/Windows: download the archive from the releases page, extract `conftest`, put it on your PATH.
-    *   Confirm with `conftest --version` (tested with 0.50 and newer).
+- **Conftest**, a utility built on OPA that runs Rego policies against structured config (like a Terraform plan) and returns a pass/fail exit code, which is exactly what a CI gate needs. Official install: https://www.conftest.dev/install/ (releases at https://github.com/open-policy-agent/conftest/releases).
+  - macOS: `brew install conftest`
+  - Linux/Windows: download the archive from the releases page, extract `conftest`, put it on your PATH.
+  - Confirm with `conftest --version` (tested with 0.50 and newer).
 
 You also need your `policies/` library from Lab 3.3 already in the repo (it is, since the wiki keeps one `policies/` directory at the root), and your Lab 2.3 AWS S3 code committed under `terraform/primitives/compliant-s3/`.
 
@@ -23,31 +23,35 @@ You also need your `policies/` library from Lab 3.3 already in the repo (it is, 
 
 ## Time and cost
 
-*   Time: about 45 minutes.
-*   Cost: free. You only generate plans; nothing is applied.
+- Time: about 45 minutes.
+- Cost: free. You only generate plans; nothing is applied.
 
 ## Architecture
 
-      Lab 2.3 code                  policy-gate.sh (this lab)        CI (Lab 4.3)
-      ────────────                  ────────────────────────        ────────────
-      terraform plan -out=tfplan ─▶ terraform show -json     ─▶     on every PR:
-                                    conftest test                   run policy-gate.sh,
-                                    (per control namespace)         fail closed on any
-                                                                    violation
+```
+  Lab 2.3 code                  policy-gate.sh (this lab)        CI (Lab 4.3)
+  ────────────                  ────────────────────────        ────────────
+  terraform plan -out=tfplan ─▶ terraform show -json     ─▶     on every PR:
+                                conftest test                   run policy-gate.sh,
+                                (per control namespace)         fail closed on any
+                                                                violation
+```
 
 ## Where these files live
 
-    cgep-labs/
-    ├── policies/
-    │   ├── sc28_encryption_aws.rego      ← new in this lab
-    │   ├── ac3_no_public_aws.rego        ← new in this lab
-    │   ├── cm6_required_tags_aws.rego    ← new in this lab
-    │   └── README.md                     ← update for AWS variants
-    ├── scripts/
-    │   └── policy-gate.sh                ← new in this lab
-    └── evidence/lab-3-4/
-        ├── conftest-pass.json            ← filled in when you run the gate
-        └── conftest-fail.json            ← filled in when you run the gate
+```
+cgep-labs/
+├── policies/
+│   ├── sc28_encryption_aws.rego      ← new in this lab
+│   ├── ac3_no_public_aws.rego        ← new in this lab
+│   ├── cm6_required_tags_aws.rego    ← new in this lab
+│   └── README.md                     ← update for AWS variants
+├── scripts/
+│   └── policy-gate.sh                ← new in this lab
+└── evidence/lab-3-4/
+    ├── conftest-pass.json            ← filled in when you run the gate
+    └── conftest-fail.json            ← filled in when you run the gate
+```
 
 ### Scaffold this lab's empty files
 
@@ -294,12 +298,14 @@ done
 
 Expected:
 
-    === compliance.sc28_aws ===
-    1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
-    === compliance.ac3_aws ===
-    1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
-    === compliance.cm6_aws ===
-    1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
+```
+=== compliance.sc28_aws ===
+1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
+=== compliance.ac3_aws ===
+1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
+=== compliance.cm6_aws ===
+1 test, 1 passed, 0 warnings, 0 failures, 0 exceptions
+```
 
 Now your Lab 2.3 plan has real AWS coverage. These passes mean something, unlike the empty GCP passes in Step 3.
 
@@ -320,9 +326,11 @@ conftest test --policy policies --namespace compliance.sc28_aws /tmp/broken/plan
 
 Output:
 
-    FAIL - /tmp/broken/plan.json - compliance.sc28_aws - [SC-28] aws_s3_bucket.primary: aws_s3_bucket has no matching aws_s3_bucket_server_side_encryption_configuration. Remediation: add one referencing this bucket.
+```
+FAIL - /tmp/broken/plan.json - compliance.sc28_aws - [SC-28] aws_s3_bucket.primary: aws_s3_bucket has no matching aws_s3_bucket_server_side_encryption_configuration. Remediation: add one referencing this bucket.
 
-    1 test, 0 passed, 0 warnings, 1 failure, 0 exceptions
+1 test, 0 passed, 0 warnings, 1 failure, 0 exceptions
+```
 
 The exit code is non-zero, which is what makes this a *gate*: in CI, a non-zero exit fails the build and blocks the merge. The message names the resource, the control, and the fix, so the developer who broke it can fix it without anyone explaining what SC-28 means.
 
@@ -384,9 +392,9 @@ exit $EXIT
 
 Three choices in there are worth understanding, because you'll see the same patterns in every CI script you write:
 
-*   Capturing `STATUS` after each `conftest` call stops one namespace's failure from killing the script before the others run, so you collect *all* violations, not just the first.
-*   `--output=json` makes the result a machine-readable artifact CI can store as evidence.
-*   Pass/fail uses Conftest's own exit code. No extra JSON parser (Python, `jq`, etc.) is required — Conftest already exits non-zero when a namespace has failures.
+- Capturing `STATUS` after each `conftest` call stops one namespace's failure from killing the script before the others run, so you collect *all* violations, not just the first.
+- `--output=json` makes the result a machine-readable artifact CI can store as evidence.
+- Pass/fail uses Conftest's own exit code. No extra JSON parser (Python, `jq`, etc.) is required — Conftest already exits non-zero when a namespace has failures.
 
 Run it both ways to produce your evidence:
 
@@ -405,9 +413,9 @@ cp evidence/lab-3-4/conftest-results.json evidence/lab-3-4/conftest-fail.json
 
 ## Verification
 
-*   Compliant plan: exit 0, zero failures across all namespaces.
-*   Broken plan: exit 1, at least one SC-28 failure with the full remediation message.
-*   `evidence/lab-3-4/conftest-results.json` exists after each run.
+- Compliant plan: exit 0, zero failures across all namespaces.
+- Broken plan: exit 1, at least one SC-28 failure with the full remediation message.
+- `evidence/lab-3-4/conftest-results.json` exists after each run.
 
 Before you commit, update **`policies/README.md`** so it notes which file targets which cloud (the three GCP files from Lab 3.3 and the three `*_aws.rego` files from this lab).
 
@@ -426,17 +434,17 @@ Nothing to tear down in the cloud; this lab is all local evaluation. Delete the 
 
 ## Portfolio submission checklist
 
-*   \[ ] `policies/` holds GCP and AWS variants for SC-28, AC-3, CM-6 (six files, three control IDs).
-*   \[ ] `scripts/policy-gate.sh` committed and executable.
-*   \[ ] `evidence/lab-3-4/conftest-pass.json` and `conftest-fail.json` captured.
-*   \[ ] `policies/README.md` notes which file targets which cloud.
+- [ ] `policies/` holds GCP and AWS variants for SC-28, AC-3, CM-6 (six files, three control IDs).
+- [ ] `scripts/policy-gate.sh` committed and executable.
+- [ ] `evidence/lab-3-4/conftest-pass.json` and `conftest-fail.json` captured.
+- [ ] `policies/README.md` notes which file targets which cloud.
 
 ## Troubleshooting
 
-*   **`no policies matched`.** The `package` declared in your file doesn't match the `--namespace` string. They must be identical, character for character.
-*   **`policies: no such file or directory`.** `--policy` is a directory path resolved from your current shell. Run from the repo root, or pass the full path.
-*   **A bucket you expect to flag passes.** Module-wrapped resources sit under `child_modules[]`. Recurse the same way the GCP rules do, or the AWS rules will miss module output.
-*   **Comparisons against bucket names come back undefined.** At plan time AWS IDs are unknown. Match by reference in `configuration...expressions.<arg>.references`, never by literal value.
+- **`no policies matched`.** The `package` declared in your file doesn't match the `--namespace` string. They must be identical, character for character.
+- **`policies: no such file or directory`.** `--policy` is a directory path resolved from your current shell. Run from the repo root, or pass the full path.
+- **A bucket you expect to flag passes.** Module-wrapped resources sit under `child_modules[]`. Recurse the same way the GCP rules do, or the AWS rules will miss module output.
+- **Comparisons against bucket names come back undefined.** At plan time AWS IDs are unknown. Match by reference in `configuration...expressions.<arg>.references`, never by literal value.
 
 ## How this feeds the rest of the course
 

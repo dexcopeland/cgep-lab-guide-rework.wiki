@@ -8,15 +8,15 @@ For the GRC folks, this is the moment the "policy" stops being a document and be
 
 ## Before you begin
 
-If this is your first lab, work through \[\[Getting-Started]] and \[\[Getting-Started]] first. They establish the `cgep-labs` repository and the tooling every lab uses. The rest of this guide assumes that's in place.
+If this is your first lab, work through [[Getting-Started]] and [[Getting-Started]] first. They establish the `cgep-labs` repository and the tooling every lab uses. The rest of this guide assumes that's in place.
 
 This lab runs on **Google Cloud**, so it needs one tool you haven't used yet and a little auth setup:
 
-*   **Google Cloud CLI (`gcloud`)**, the GCP equivalent of the AWS CLI. Install it from the official page: https://cloud.google.com/sdk/docs/install
-*   A **GCP project** you control, with billing enabled. Substitute your project ID wherever you see `your-gcp-project`.
-*   The Cloud KMS API turned on: `gcloud services enable cloudkms.googleapis.com`
-*   Roles `roles/storage.admin` and `roles/cloudkms.admin` on the project.
-*   Terraform `>= 1.6` (you already have this from Lab 2.3).
+- **Google Cloud CLI (`gcloud`)**, the GCP equivalent of the AWS CLI. Install it from the official page: https://cloud.google.com/sdk/docs/install
+- A **GCP project** you control, with billing enabled. Substitute your project ID wherever you see `your-gcp-project`.
+- The Cloud KMS API turned on: `gcloud services enable cloudkms.googleapis.com`
+- Roles `roles/storage.admin` and `roles/cloudkms.admin` on the project.
+- Terraform `>= 1.6` (you already have this from Lab 2.3).
 
 ### One gcloud quirk that trips everyone up: ADC
 
@@ -31,8 +31,8 @@ If you only run the first, your `gcloud` commands will work but Terraform will f
 
 ## Time and cost
 
-*   Time: 45 to 60 minutes.
-*   Cost: KMS keys cost about $0.06 per active key version per month. If you destroy the same day, you pay a fraction of a cent. The bucket is free while empty.
+- Time: 45 to 60 minutes.
+- Cost: KMS keys cost about $0.06 per active key version per month. If you destroy the same day, you pay a fraction of a cent. The bucket is free while empty.
 
 ## What you're building, and the controls behind it
 
@@ -46,39 +46,43 @@ The module produces, in one unit, a KMS keyring, a customer-managed encryption k
 | **AU-11** | Records are retained for a set period. | `retention_policy` |
 | **CM-6** | Required labels are present and can't be dropped. | merged `labels` |
 
-                              consumer: dev                consumer: prod
-                                    │                            │
-                                    ▼                            ▼
-                      ┌──────────────────────────────────────────────┐
-                      │        module: compliant-gcs-bucket           │
-                      │   KMS keyring ─▶ crypto key (rotates, SC-12/13)│
-                      │                      │ encrypter              │
-                      │                      ▼                        │
-                      │            hardened GCS bucket                 │
-                      │   uniform access · CMEK · versioning ·        │
-                      │   retention · required labels · public block  │
-                      └──────────────────────────────────────────────┘
+```
+                          consumer: dev                consumer: prod
+                                │                            │
+                                ▼                            ▼
+                  ┌──────────────────────────────────────────────┐
+                  │        module: compliant-gcs-bucket           │
+                  │   KMS keyring ─▶ crypto key (rotates, SC-12/13)│
+                  │                      │ encrypter              │
+                  │                      ▼                        │
+                  │            hardened GCS bucket                 │
+                  │   uniform access · CMEK · versioning ·        │
+                  │   retention · required labels · public block  │
+                  └──────────────────────────────────────────────┘
+```
 
 ## Where these files live
 
 The module is a reusable template, so it goes under `terraform/modules/`. The consumers are things you actually deploy, so they're primitives under `terraform/primitives/`.
 
-    cgep-labs/
-    ├── terraform/
-    │   ├── modules/
-    │   │   └── compliant-gcs-bucket/   ← the module (the security floor)
-    │   │       ├── main.tf
-    │   │       ├── variables.tf
-    │   │       ├── outputs.tf
-    │   │       └── README.md
-    │   └── primitives/
-    │       ├── compliant-gcs/          ← consumer: dev (you apply this)
-    │       │   └── main.tf
-    │       ├── compliant-gcs-prod/     ← consumer: prod (you only plan this)
-    │       │   └── main.tf
-    │       └── compliant-gcs-negative/ ← the validation-failure demo (plan only)
-    │           └── main.tf
-    └── evidence/lab-2-4/               ← filled in when you capture evidence
+```
+cgep-labs/
+├── terraform/
+│   ├── modules/
+│   │   └── compliant-gcs-bucket/   ← the module (the security floor)
+│   │       ├── main.tf
+│   │       ├── variables.tf
+│   │       ├── outputs.tf
+│   │       └── README.md
+│   └── primitives/
+│       ├── compliant-gcs/          ← consumer: dev (you apply this)
+│       │   └── main.tf
+│       ├── compliant-gcs-prod/     ← consumer: prod (you only plan this)
+│       │   └── main.tf
+│       └── compliant-gcs-negative/ ← the validation-failure demo (plan only)
+│           └── main.tf
+└── evidence/lab-2-4/               ← filled in when you capture evidence
+```
 
 The module and the consumers are separated so the distinction stays visible. A consumer is a few lines of business config. The module is where the controls live.
 
@@ -381,16 +385,18 @@ terraform apply -auto-approve tfplan
 
 At the tail of the apply you'll see the attestation:
 
-    attestation = {
-      "encryption_algorithm"     = "google-managed-cmek-aes256"
-      "kms_rotation_period"      = "7776000s"
-      "public_access_prevention" = "enforced"
-      "required_labels_present"  = true
-      "retention_period_days"    = 30
-      "uniform_access_enforced"  = true
-      "versioning_enabled"       = true
-    }
-    bucket_url = "gs://cgep-lab-dev-dev-data-001"
+```
+attestation = {
+  "encryption_algorithm"     = "google-managed-cmek-aes256"
+  "kms_rotation_period"      = "7776000s"
+  "public_access_prevention" = "enforced"
+  "required_labels_present"  = true
+  "retention_period_days"    = 30
+  "uniform_access_enforced"  = true
+  "versioning_enabled"       = true
+}
+bucket_url = "gs://cgep-lab-dev-dev-data-001"
+```
 
 That block is the SC-12 / SC-13 / SC-28 / AC-3 / CM-6 / AU-11 attestation in machine-readable form. It came out of the system; nobody typed it by hand.
 
@@ -418,14 +424,16 @@ terraform plan
 cd ../../..   # back to the repo root
 ```
 
-    Error: Invalid value for variable
+```
+Error: Invalid value for variable
 
-      var.environment is "prod"
-      var.retention_days is 30
+  var.environment is "prod"
+  var.retention_days is 30
 
-    retention_days must be >= 365 when environment == "prod".
+retention_days must be >= 365 when environment == "prod".
 
-    This was checked by the validation rule at variables.tf:49,3-13.
+This was checked by the validation rule at variables.tf:49,3-13.
+```
 
 Sit with what just happened. The compliance check fired at `terraform plan`, before any resource existed, with a message specific enough that the developer fixes it themselves without filing a ticket or waiting for a review. That's the difference between compliance as a gate at the end and compliance built into the thing developers already run.
 
@@ -452,19 +460,21 @@ If `gcloud kms keys describe` on your CLI build rejects the full resource name, 
 
 Expected, abridged:
 
-    labels:
-      compliance_scope: cge-p-lab
-      environment: dev
-      managed_by: terraform
-      project: cgep-lab
-    public_access_prevention: enforced
-    retention_policy:
-      retentionPeriod: '2592000'
-    uniform_bucket_level_access: true
+```
+labels:
+  compliance_scope: cge-p-lab
+  environment: dev
+  managed_by: terraform
+  project: cgep-lab
+public_access_prevention: enforced
+retention_policy:
+  retentionPeriod: '2592000'
+uniform_bucket_level_access: true
 
-    projects/.../locations/us-central1/keyRings/.../cryptoKeys/...  True
+projects/.../locations/us-central1/keyRings/.../cryptoKeys/...  True
 
-    7776000s   2026-07-24T...
+7776000s   2026-07-24T...
+```
 
 Six controls, three commands. Your bucket URL will include your personal suffix rather than `dev-data-001`.
 
@@ -503,25 +513,25 @@ terraform destroy -auto-approve
 
 Two things to know:
 
-1.  The bucket's `retention_policy.is_locked` is `false` in this module, so it destroys cleanly. If you ever set it to `true`, you cannot destroy the bucket until the retention period expires. That's exactly why you never applied the prod consumer.
-2.  KMS crypto keys aren't truly deleted by `terraform destroy`; they enter a 30-day soft-delete state, and the keyring object stays around (it's free and can't be deleted). For a lab account this is fine. A clean dev pass destroys in about five seconds.
+1. The bucket's `retention_policy.is_locked` is `false` in this module, so it destroys cleanly. If you ever set it to `true`, you cannot destroy the bucket until the retention period expires. That's exactly why you never applied the prod consumer.
+2. KMS crypto keys aren't truly deleted by `terraform destroy`; they enter a 30-day soft-delete state, and the keyring object stays around (it's free and can't be deleted). For a lab account this is fine. A clean dev pass destroys in about five seconds.
 
 ## Portfolio submission checklist
 
-*   \[ ] `terraform/modules/compliant-gcs-bucket/{main.tf,variables.tf,outputs.tf,README.md}` committed. The `README.md` lists each control by family: SC-12, SC-13, SC-28, AU-11, CM-6.
-*   \[ ] `terraform/primitives/compliant-gcs/` (the dev consumer) committed.
-*   \[ ] `evidence/lab-2-4/plan.json` and `evidence/lab-2-4/attestation.json` committed.
-*   \[ ] No `.terraform/` directory or `*.tfstate` files committed (your `.gitignore` handles this).
-*   \[ ] Live resources destroyed once evidence was committed (`terraform destroy` ran clean).
+- [ ] `terraform/modules/compliant-gcs-bucket/{main.tf,variables.tf,outputs.tf,README.md}` committed. The `README.md` lists each control by family: SC-12, SC-13, SC-28, AU-11, CM-6.
+- [ ] `terraform/primitives/compliant-gcs/` (the dev consumer) committed.
+- [ ] `evidence/lab-2-4/plan.json` and `evidence/lab-2-4/attestation.json` committed.
+- [ ] No `.terraform/` directory or `*.tfstate` files committed (your `.gitignore` handles this).
+- [ ] Live resources destroyed once evidence was committed (`terraform destroy` ran clean).
 
 ## Troubleshooting
 
-*   **Terraform fails to authenticate to GCP.** You probably ran only `gcloud auth login`. Run `gcloud auth application-default login` too; that's the credential Terraform reads.
-*   **`KMS_RESOURCE_NOT_FOUND_IN_LOCATION`.** You set `var.location` to a multi-region like `US` and it flowed into the keyring. Keyrings need a single region. The two-variable split in the module is the fix; leave `kms_location` at `us-central1`.
-*   **`Permission cloudkms.cryptoKeyEncrypterDecrypter denied` during bucket creation.** The GCS service account needs encrypt/decrypt rights on the key. The `google_kms_crypto_key_iam_member` resource grants it and the bucket's `depends_on` sequences it. Don't remove either.
-*   **`Error 409: ... already exists` on the bucket.** Bucket names are globally unique. Change `bucket_name_suffix` to your personal suffix.
-*   **`reauth related error (invalid_rapt)`.** Your ADC token expired. Run `gcloud auth application-default login` again; Terraform won't refresh it for you.
-*   **Bucket retention can't be shortened.** A retention policy can only be lengthened or removed, never shortened, after creation. Choose carefully, especially for prod.
+- **Terraform fails to authenticate to GCP.** You probably ran only `gcloud auth login`. Run `gcloud auth application-default login` too; that's the credential Terraform reads.
+- **`KMS_RESOURCE_NOT_FOUND_IN_LOCATION`.** You set `var.location` to a multi-region like `US` and it flowed into the keyring. Keyrings need a single region. The two-variable split in the module is the fix; leave `kms_location` at `us-central1`.
+- **`Permission cloudkms.cryptoKeyEncrypterDecrypter denied` during bucket creation.** The GCS service account needs encrypt/decrypt rights on the key. The `google_kms_crypto_key_iam_member` resource grants it and the bucket's `depends_on` sequences it. Don't remove either.
+- **`Error 409: ... already exists` on the bucket.** Bucket names are globally unique. Change `bucket_name_suffix` to your personal suffix.
+- **`reauth related error (invalid_rapt)`.** Your ADC token expired. Run `gcloud auth application-default login` again; Terraform won't refresh it for you.
+- **Bucket retention can't be shortened.** A retention policy can only be lengthened or removed, never shortened, after creation. Choose carefully, especially for prod.
 
 ## How this feeds the rest of the course
 

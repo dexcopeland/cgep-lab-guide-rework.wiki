@@ -10,18 +10,18 @@ This is the documentation layer that ties the whole course together. Everything 
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 You need:
 
-*   **Python `>= 3.10`** and **compliance-trestle**, NIST's OSCAL Python toolkit. Install it with `pip install compliance-trestle`. For OSCAL background, NIST's official site is https://pages.nist.gov/OSCAL/.
-*   The Lab 2.3 (or 2.4) module on disk, since you'll describe it in OSCAL.
-*   For the optional traversal at the end, a signed bundle in your Lab 2.5 vault (produced by the Lab 4.4 pipeline). The authoring and validation themselves need no cloud at all.
+- **Python `>= 3.10`** and **compliance-trestle**, NIST's OSCAL Python toolkit. Install it with `pip install compliance-trestle`. For OSCAL background, NIST's official site is https://pages.nist.gov/OSCAL/.
+- The Lab 2.3 (or 2.4) module on disk, since you'll describe it in OSCAL.
+- For the optional traversal at the end, a signed bundle in your Lab 2.5 vault (produced by the Lab 4.4 pipeline). The authoring and validation themselves need no cloud at all.
 
 ## Time and cost
 
-*   Time: 60 to 75 minutes.
-*   Cost: free. The tooling is open source and the only network call fetches the public NIST catalog.
+- Time: 60 to 75 minutes.
+- Cost: free. The tooling is open source and the only network call fetches the public NIST catalog.
 
 ## The five OSCAL models
 
@@ -39,18 +39,20 @@ You're building the middle two: a component definition that says "here's what my
 
 ## Where these files live
 
-    cgep-labs/
-    ├── oscal/                                 ← committed, capstone-shaped layout
-    │   ├── components/
-    │   │   └── compliant-s3.json              ← copied from trestle at the end
-    │   ├── profiles/
-    │   │   └── cge-p-minimum.json             ← copied from trestle at the end
-    │   └── README.md
-    ├── evidence/lab-6-1/
-    │   └── trestle-validate.txt               ← filled in when you validate
-    └── .trestle-work/                         ← local authoring only (gitignored)
-        ├── component-definitions/compliant-s3-v1/component-definition.json
-        └── profiles/cge-p-minimum/profile.json
+```
+cgep-labs/
+├── oscal/                                 ← committed, capstone-shaped layout
+│   ├── components/
+│   │   └── compliant-s3.json              ← copied from trestle at the end
+│   ├── profiles/
+│   │   └── cge-p-minimum.json             ← copied from trestle at the end
+│   └── README.md
+├── evidence/lab-6-1/
+│   └── trestle-validate.txt               ← filled in when you validate
+└── .trestle-work/                         ← local authoring only (gitignored)
+    ├── component-definitions/compliant-s3-v1/component-definition.json
+    └── profiles/cge-p-minimum/profile.json
+```
 
 ### Scaffold this lab's empty files
 
@@ -172,7 +174,9 @@ trestle validate -f component-definitions/compliant-s3-v1/component-definition.j
 
 You want:
 
-    VALID: Model .../component-definition.json passed the Validator
+```
+VALID: Model .../component-definition.json passed the Validator
+```
 
 If it fails, the message usually points right at the missing or malformed field. The schema is strict but verbose, which works in your favor here.
 
@@ -235,9 +239,9 @@ When it prints `CHAIN INTACT`, you've just done what an assessor does: started f
 
 ## Verification
 
-*   `trestle validate` returns `VALID` for both the component definition and the profile.
-*   `trestle profile-resolve` produces a resolved profile.
-*   At least one evidence URI in the component definition points at a real signed object in your vault.
+- `trestle validate` returns `VALID` for both the component definition and the profile.
+- `trestle profile-resolve` produces a resolved profile.
+- At least one evidence URI in the component definition points at a real signed object in your vault.
 
 ## Capture and commit
 
@@ -262,18 +266,18 @@ git push
 
 ## Portfolio submission checklist
 
-*   \[ ] `oscal/components/<your-component>.json` validated by trestle.
-*   \[ ] `oscal/profiles/cge-p-minimum.json` validated.
-*   \[ ] `evidence/lab-6-1/trestle-validate.txt` captured.
-*   \[ ] A README in `oscal/` saying which module each component describes and where its evidence lives.
+- [ ] `oscal/components/<your-component>.json` validated by trestle.
+- [ ] `oscal/profiles/cge-p-minimum.json` validated.
+- [ ] `evidence/lab-6-1/trestle-validate.txt` captured.
+- [ ] A README in `oscal/` saying which module each component describes and where its evidence lives.
 
 ## Troubleshooting
 
-*   **`string does not match regex` on a UUID.** OSCAL requires v4 UUIDs. Generate them with `python3 -c "import uuid; print(uuid.uuid4())"` (or `uuidgen`), never by hand.
-*   **Validation fails on a missing field.** Run `trestle describe -t component-definition -n <name>` to see what the schema expects; it's strict but the errors are specific.
-*   **An evidence URI that doesn't resolve.** OSCAL won't check that hrefs actually resolve, so a broken link is a silently useless attestation. Wire a small check into CI (or your resolve step) that confirms each evidence href points at a real vault object.
-*   **Catalog import fails.** NIST's `main`-branch URLs occasionally move. Pin to a tag (e.g., `/v5.0.0/`) for stability.
-*   **Version mismatch.** The catalog, profile, and component must share an `oscal-version`. Check what trestle installed with `trestle version` and match it.
+- **`string does not match regex` on a UUID.** OSCAL requires v4 UUIDs. Generate them with `python3 -c "import uuid; print(uuid.uuid4())"` (or `uuidgen`), never by hand.
+- **Validation fails on a missing field.** Run `trestle describe -t component-definition -n <name>` to see what the schema expects; it's strict but the errors are specific.
+- **An evidence URI that doesn't resolve.** OSCAL won't check that hrefs actually resolve, so a broken link is a silently useless attestation. Wire a small check into CI (or your resolve step) that confirms each evidence href points at a real vault object.
+- **Catalog import fails.** NIST's `main`-branch URLs occasionally move. Pin to a tag (e.g., `/v5.0.0/`) for stability.
+- **Version mismatch.** The catalog, profile, and component must share an `oscal-version`. Check what trestle installed with `trestle version` and match it.
 
 ## Cleanup
 

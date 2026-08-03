@@ -35,9 +35,9 @@ You're the first GRC engineer at a 50-person telehealth company. Engineering shi
 
 The company is chasing three compliance flags at once, and you must pick exactly one as your primary framework, then structure everything beneath it around that choice and defend the choice in your write-up. You don't need deep expertise in any of them to choose well; you need to understand what each is *for*. The starter's `FRAMEWORKS.md` has the primers; here's the orientation:
 
-*   **HIPAA Security Rule** is about protecting health information (PHI). Because this is a telehealth company handling patient data, it's the most natural fit for the scenario, and its safeguards map cleanly onto the encryption, access-control, and audit-logging work you've already done. If you're newer to compliance, this is often the most defensible pick precisely because the connection to the system is obvious.
-*   **SOC 2 Type II** is about demonstrating, over a period of time, that your controls operate effectively. Its Trust Services Criteria (security, availability, confidentiality, and so on) are broad and very common in enterprise sales. Choose this if you want to emphasize the *continuous* nature of your evidence pipeline, since SOC 2 Type II is fundamentally about controls working over time, which is exactly what your signed-evidence-on-every-push design proves.
-*   **CMMC Level 2** is about protecting controlled information for federal work, and it leans heavily on NIST 800-53 / 800-171 control families, the same families your Rego policies already cite. Choose this if you want the tightest mapping between your existing control IDs and the framework's requirements.
+- **HIPAA Security Rule** is about protecting health information (PHI). Because this is a telehealth company handling patient data, it's the most natural fit for the scenario, and its safeguards map cleanly onto the encryption, access-control, and audit-logging work you've already done. If you're newer to compliance, this is often the most defensible pick precisely because the connection to the system is obvious.
+- **SOC 2 Type II** is about demonstrating, over a period of time, that your controls operate effectively. Its Trust Services Criteria (security, availability, confidentiality, and so on) are broad and very common in enterprise sales. Choose this if you want to emphasize the *continuous* nature of your evidence pipeline, since SOC 2 Type II is fundamentally about controls working over time, which is exactly what your signed-evidence-on-every-push design proves.
+- **CMMC Level 2** is about protecting controlled information for federal work, and it leans heavily on NIST 800-53 / 800-171 control families, the same families your Rego policies already cite. Choose this if you want the tightest mapping between your existing control IDs and the framework's requirements.
 
 There's no wrong choice, only an undefended one. The graders score your *reasoning*, not your framework. Pick the one you can argue for in three sentences, and make sure your OSCAL component's `source` field points at that framework's catalog, because they check that the framework you declare and the framework your OSCAL cites are the same.
 
@@ -57,11 +57,11 @@ The repo has four layers, each mapping to a chapter you've completed. For each, 
 
 Beyond the framework, the brief leaves a handful of choices to you. These aren't busywork; each is a real engineering trade-off, and naming the trade-off is how you defend it. Here's each one in plain terms so you can decide with confidence:
 
-*   **AWS region.** Mostly free choice; pick one and be consistent. If your framework or scenario implies data-residency requirements, note that as your reason.
-*   **Object Lock mode: COMPLIANCE or GOVERNANCE.** COMPLIANCE means *nobody*, not even the account root, can delete evidence before retention expires, which is the strongest possible chain-of-custody claim but means you can't clean up. GOVERNANCE lets a privileged caller bypass the lock, which is friendlier for a 30-day project. Either is defensible; the strong answer explains the trade-off (tamper-resistance versus operational flexibility) rather than just picking.
-*   **Apply on merge, or apply after a manual approval gate.** Auto-apply on merge is fully continuous but gives the pipeline real deploy power. A post-merge manual gate keeps a human in the loop before production changes. Defend based on how much you trust the gate and the blast radius of a bad apply.
-*   **Single account or a separate evidence-vault account.** A separate account for the vault is cleaner (the evidence lives outside the account being audited, so an account compromise can't quietly rewrite it), but a single account is acceptable for 30 days. If you go single-account, say so and note what you'd change for production.
-*   **Which gaps to close in Terraform versus enforce only in policy.** Some gaps you fix in the infrastructure itself; others you might leave as a policy that blocks any future reintroduction. Both are valid. The interesting write-up explains why a given gap belongs in one bucket versus the other.
+- **AWS region.** Mostly free choice; pick one and be consistent. If your framework or scenario implies data-residency requirements, note that as your reason.
+- **Object Lock mode: COMPLIANCE or GOVERNANCE.** COMPLIANCE means *nobody*, not even the account root, can delete evidence before retention expires, which is the strongest possible chain-of-custody claim but means you can't clean up. GOVERNANCE lets a privileged caller bypass the lock, which is friendlier for a 30-day project. Either is defensible; the strong answer explains the trade-off (tamper-resistance versus operational flexibility) rather than just picking.
+- **Apply on merge, or apply after a manual approval gate.** Auto-apply on merge is fully continuous but gives the pipeline real deploy power. A post-merge manual gate keeps a human in the loop before production changes. Defend based on how much you trust the gate and the blast radius of a bad apply.
+- **Single account or a separate evidence-vault account.** A separate account for the vault is cleaner (the evidence lives outside the account being audited, so an account compromise can't quietly rewrite it), but a single account is acceptable for 30 days. If you go single-account, say so and note what you'd change for production.
+- **Which gaps to close in Terraform versus enforce only in policy.** Some gaps you fix in the infrastructure itself; others you might leave as a policy that blocks any future reintroduction. Both are valid. The interesting write-up explains why a given gap belongs in one bucket versus the other.
 
 The pattern across all of these: the graders reward clear reasoning over any particular answer. A defended GOVERNANCE vault beats an undefended COMPLIANCE one.
 
@@ -69,28 +69,30 @@ The pattern across all of these: the graders reward clear reasoning over any par
 
 Here's how your lab artifacts assemble into the capstone repo. If you've been building in the canonical `cgep-labs` structure throughout the course, most of this is copy-and-adapt rather than write-from-scratch.
 
-    your-cgep-capstone/                 (fork of cgep-app-starter)
-    ├── terraform/
-    │   ├── <starter's existing app resources>     # keep these; they're the workload
-    │   ├── kms.tf                  ← Lab 2.4 discipline: your CMK with rotation
-    │   ├── evidence-vault.tf       ← Lab 2.5: Object Lock bucket
-    │   ├── cloudtrail.tf           ← Lab 5.2: multi-region trail
-    │   ├── oidc-trust.tf           ← Lab 4.3: GitHub OIDC role
-    │   └── hardening.tf            ← gap-closing overrides on the starter's resources
-    ├── policies/
-    │   ├── *.rego                  ← Lab 3.3 + 3.4: 5+ policies for your framework
-    │   └── tests/*_test.rego       ← passing + failing fixtures
-    ├── scripts/
-    │   ├── policy-gate.sh          ← Lab 3.4
-    │   ├── capture-evidence.sh     ← Lab 2.5
-    │   └── verify-evidence.sh      ← Lab 4.4
-    ├── .github/workflows/
-    │   └── grc-gate.yml            ← Lab 4.3 + 4.4: plan→check→apply→sign→upload
-    ├── oscal/
-    │   ├── components/<your-component>.json   ← Lab 6.1, controls swapped to your framework
-    │   └── profiles/cge-p-minimum.json        ← Lab 6.1
-    ├── WRITEUP.md                  ← the graded reasoning document
-    └── README.md                  ← short; grader verification steps
+```
+your-cgep-capstone/                 (fork of cgep-app-starter)
+├── terraform/
+│   ├── <starter's existing app resources>     # keep these; they're the workload
+│   ├── kms.tf                  ← Lab 2.4 discipline: your CMK with rotation
+│   ├── evidence-vault.tf       ← Lab 2.5: Object Lock bucket
+│   ├── cloudtrail.tf           ← Lab 5.2: multi-region trail
+│   ├── oidc-trust.tf           ← Lab 4.3: GitHub OIDC role
+│   └── hardening.tf            ← gap-closing overrides on the starter's resources
+├── policies/
+│   ├── *.rego                  ← Lab 3.3 + 3.4: 5+ policies for your framework
+│   └── tests/*_test.rego       ← passing + failing fixtures
+├── scripts/
+│   ├── policy-gate.sh          ← Lab 3.4
+│   ├── capture-evidence.sh     ← Lab 2.5
+│   └── verify-evidence.sh      ← Lab 4.4
+├── .github/workflows/
+│   └── grc-gate.yml            ← Lab 4.3 + 4.4: plan→check→apply→sign→upload
+├── oscal/
+│   ├── components/<your-component>.json   ← Lab 6.1, controls swapped to your framework
+│   └── profiles/cge-p-minimum.json        ← Lab 6.1
+├── WRITEUP.md                  ← the graded reasoning document
+└── README.md                  ← short; grader verification steps
+```
 
 The point of laying it out this way is to make the assembly visible: nearly every file traces back to a lab you've already done. The capstone is the wiring, not the parts.
 
@@ -147,9 +149,9 @@ The brief's scope-cutting rule is worth memorizing: if you reach week three with
 
 Three things are scored hard, and you can check all three yourself before you submit:
 
-1.  **End-to-end integration.** Open a PR and watch the chain actually connect: the gate runs, the gate's result decides whether apply happens, apply triggers signing, signing uploads to the vault. If those are four separate demos that don't trigger each other, that's the most common point loss. Confirm it's one connected flow.
-2.  **A working evidence pipeline.** The grader pulls a recent run and runs the same three checks your Lab 4.4 `verify-evidence.sh` runs: the Cosign signature verifies against the public Sigstore log, the SHA-256 recomputes to match, and Object Lock retention is still active. Run your own verify script against your latest run before submitting. If it prints `CHAIN INTACT`, you've pre-passed the part graders weight most heavily.
-3.  **Clear design reasoning.** Your write-up explains *why*, not just *what*. This is the next section.
+1. **End-to-end integration.** Open a PR and watch the chain actually connect: the gate runs, the gate's result decides whether apply happens, apply triggers signing, signing uploads to the vault. If those are four separate demos that don't trigger each other, that's the most common point loss. Confirm it's one connected flow.
+2. **A working evidence pipeline.** The grader pulls a recent run and runs the same three checks your Lab 4.4 `verify-evidence.sh` runs: the Cosign signature verifies against the public Sigstore log, the SHA-256 recomputes to match, and Object Lock retention is still active. Run your own verify script against your latest run before submitting. If it prints `CHAIN INTACT`, you've pre-passed the part graders weight most heavily.
+3. **Clear design reasoning.** Your write-up explains *why*, not just *what*. This is the next section.
 
 ## Scaffolding your WRITEUP.md
 
@@ -188,22 +190,22 @@ If you wrote your one-page design doc in Week 1, most of the first three section
 
 When these are all true, send the repo URL and the commit SHA you want graded:
 
-*   \[ ] Repo is a fork or clear derivative of `cgep-app-starter`, with the starter's resources still present and runnable.
-*   \[ ] Your primary framework is named in `WRITEUP.md`'s first paragraph and in your OSCAL `control-implementation.source`.
-*   \[ ] `terraform/` adds KMS, the Object Lock evidence bucket, CloudTrail, and the gap-closing overrides.
-*   \[ ] `policies/` has 5+ Rego policies with tests; `opa test ./policies` passes; each cites a control ID from your framework.
-*   \[ ] `.github/workflows/grc-gate.yml` runs plan, policy-check, apply, sign, upload.
-*   \[ ] One green PR and one red PR are visible in the repo history.
-*   \[ ] At least one signed bundle in your vault: Cosign verifies, SHA matches, retention active.
-*   \[ ] `oscal/components/<your-component>.json` validates with `trestle`.
-*   \[ ] `WRITEUP.md` covers framework choice, gap remediation, trade-offs, and what you didn't reach.
-*   \[ ] `README.md` is short, with grader verification steps.
+- [ ] Repo is a fork or clear derivative of `cgep-app-starter`, with the starter's resources still present and runnable.
+- [ ] Your primary framework is named in `WRITEUP.md`'s first paragraph and in your OSCAL `control-implementation.source`.
+- [ ] `terraform/` adds KMS, the Object Lock evidence bucket, CloudTrail, and the gap-closing overrides.
+- [ ] `policies/` has 5+ Rego policies with tests; `opa test ./policies` passes; each cites a control ID from your framework.
+- [ ] `.github/workflows/grc-gate.yml` runs plan, policy-check, apply, sign, upload.
+- [ ] One green PR and one red PR are visible in the repo history.
+- [ ] At least one signed bundle in your vault: Cosign verifies, SHA matches, retention active.
+- [ ] `oscal/components/<your-component>.json` validates with `trestle`.
+- [ ] `WRITEUP.md` covers framework choice, gap remediation, trade-offs, and what you didn't reach.
+- [ ] `README.md` is short, with grader verification steps.
 
 ## Three mistakes to avoid
 
-*   **Too much scope.** Thirty resources cleanly integrated beat two hundred bolted on.
-*   **Copy-paste OSCAL.** An OSCAL file that doesn't describe your real system is worse than none. Authenticity over completeness.
-*   **Unsigned evidence.** A pipeline that produces a plan but never signs and immutably stores it hasn't demonstrated chain of custody, which is the entire point.
+- **Too much scope.** Thirty resources cleanly integrated beat two hundred bolted on.
+- **Copy-paste OSCAL.** An OSCAL file that doesn't describe your real system is worse than none. Authenticity over completeness.
+- **Unsigned evidence.** A pipeline that produces a plan but never signs and immutably stores it hasn't demonstrated chain of custody, which is the entire point.
 
 ## The finish line
 

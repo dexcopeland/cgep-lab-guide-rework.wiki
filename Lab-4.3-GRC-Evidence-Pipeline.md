@@ -10,34 +10,36 @@ A note for anyone new to CI: continuous integration just means automation that r
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first. This lab builds on Labs 2.3, 3.3, and 3.4, so those need to be committed.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first. This lab builds on Labs 2.3, 3.3, and 3.4, so those need to be committed.
 
 New tool for this lab:
 
-*   **GitHub CLI (`gh`)**, for creating pull requests and setting repo variables from the terminal. Install from the official page: https://cli.github.com/. Authenticate once with `gh auth login`.
+- **GitHub CLI (`gh`)**, for creating pull requests and setting repo variables from the terminal. Install from the official page: https://cli.github.com/. Authenticate once with `gh auth login`.
 
 Two tools run *inside* the workflow on GitHub's servers, so you don't install them locally; the workflow downloads them:
 
-*   **Conftest** (you already know it from Lab 3.4).
-*   **tfsec**, a static scanner that flags risky Terraform. Note that tfsec is now in maintenance mode, folded into **Trivy** (`trivy config` is the supported successor, and the old check IDs carry over). The lab uses tfsec because it's small and pinnable; everything here works the same if you later switch the scan step to Trivy.
+- **Conftest** (you already know it from Lab 3.4).
+- **tfsec**, a static scanner that flags risky Terraform. Note that tfsec is now in maintenance mode, folded into **Trivy** (`trivy config` is the supported successor, and the old check IDs carry over). The lab uses tfsec because it's small and pinnable; everything here works the same if you later switch the scan step to Trivy.
 
 You also need an AWS account where you can create an IAM role and an OIDC provider. Commands below use `--profile default`; if you named your profile something else in Lab 2.3, replace `default` with that name.
 
 ## Time and cost
 
-*   Time: 60 to 90 minutes. Budget extra for the OIDC setup; it's the fiddly part.
-*   Cost: free. GitHub Actions' free tier covers this, and the workflow only plans, so AWS costs nothing.
+- Time: 60 to 90 minutes. Budget extra for the OIDC setup; it's the fiddly part.
+- Cost: free. GitHub Actions' free tier covers this, and the workflow only plans, so AWS costs nothing.
 
 ## Architecture
 
-      PR opened  ───▶  workflow runs on GitHub's servers
-                           │
-                           ├── Get AWS credentials via OIDC   (no keys stored anywhere)
-                           ├── terraform init / plan
-                           ├── Conftest gate                  (fails the build on a policy violation)
-                           ├── tfsec scan                     (fails on high/critical findings)
-                           ├── Upload evidence artifact        (plan.json, conftest-results.json, tfsec.sarif)
-                           └── (Lab 4.4 adds: sign + store in the vault)
+```
+  PR opened  ───▶  workflow runs on GitHub's servers
+                       │
+                       ├── Get AWS credentials via OIDC   (no keys stored anywhere)
+                       ├── terraform init / plan
+                       ├── Conftest gate                  (fails the build on a policy violation)
+                       ├── tfsec scan                     (fails on high/critical findings)
+                       ├── Upload evidence artifact        (plan.json, conftest-results.json, tfsec.sarif)
+                       └── (Lab 4.4 adds: sign + store in the vault)
+```
 
 ## The OIDC idea, in plain language
 
@@ -47,16 +49,18 @@ OIDC replaces that with something better. GitHub and AWS establish a trust relat
 
 ## Where these files live
 
-    cgep-labs/
-    ├── terraform/primitives/oidc-trust/
-    │   └── main.tf                         ← OIDC provider + IAM role
-    ├── .github/workflows/
-    │   └── grc-gate.yml                    ← the CI pipeline
-    └── evidence/lab-4-3/                   ← filled by the workflow artifact
-        ├── plan.json
-        ├── plan.txt
-        ├── conftest-results.json
-        └── tfsec.sarif
+```
+cgep-labs/
+├── terraform/primitives/oidc-trust/
+│   └── main.tf                         ← OIDC provider + IAM role
+├── .github/workflows/
+│   └── grc-gate.yml                    ← the CI pipeline
+└── evidence/lab-4-3/                   ← filled by the workflow artifact
+    ├── plan.json
+    ├── plan.txt
+    ├── conftest-results.json
+    └── tfsec.sarif
+```
 
 ### Scaffold this lab's empty files
 
@@ -268,10 +272,10 @@ jobs:
 
 Four choices in this file are worth understanding, because they're the difference between a workflow that works and one that fails in confusing ways:
 
-*   **`permissions: id-token: write`** is what lets the credentials step mint an OIDC token. Leave it out and OIDC fails silently with a misleading error. This is the single most common first-run problem.
-*   **`if: always()`** on the scan, copy, and upload steps. Without it, a Conftest failure ends the job immediately and you lose the evidence. The entire value of CI evidence is that it survives the failure it documents, so these steps must run even after a gate fails.
-*   **Tool-native exit codes for the gate.** Conftest exits non-zero on policy failures; `tfsec --minimum-severity HIGH` exits non-zero on high/critical findings. The SARIF/`--output=json` writes are for the evidence artifact; the tools themselves decide pass/fail. No Python (or other JSON parser) is required on the runner.
-*   **Pinned versions** on every action and download (`@v4`, `v0.50.0`, `v1.28.14`). Floating tags change under you. For supply-chain safety, the more cautious choice is pinning third-party actions to a specific commit SHA rather than a moving tag.
+- **`permissions: id-token: write`** is what lets the credentials step mint an OIDC token. Leave it out and OIDC fails silently with a misleading error. This is the single most common first-run problem.
+- **`if: always()`** on the scan, copy, and upload steps. Without it, a Conftest failure ends the job immediately and you lose the evidence. The entire value of CI evidence is that it survives the failure it documents, so these steps must run even after a gate fails.
+- **Tool-native exit codes for the gate.** Conftest exits non-zero on policy failures; `tfsec --minimum-severity HIGH` exits non-zero on high/critical findings. The SARIF/`--output=json` writes are for the evidence artifact; the tools themselves decide pass/fail. No Python (or other JSON parser) is required on the runner.
+- **Pinned versions** on every action and download (`@v4`, `v0.50.0`, `v1.28.14`). Floating tags change under you. For supply-chain safety, the more cautious choice is pinning third-party actions to a specific commit SHA rather than a moving tag.
 
 ### Step 4: Open a PR and watch it run
 
@@ -297,8 +301,8 @@ If your Lab 2.3 code is compliant, the gates pass and the run goes green. If you
 
 Your capstone wants proof the gate actually blocks bad code, which means your repo history needs one PR that failed and one that passed.
 
-1.  **Red PR.** Branch off, introduce a violation (delete the `aws_s3_bucket_server_side_encryption_configuration`, or set `block_public_acls = false`), and open it as a PR. The workflow runs, Conftest fails, and with branch protection on, the merge is blocked.
-2.  **Green PR.** Fix or revert the change. The workflow runs again, passes, and the PR merges.
+1. **Red PR.** Branch off, introduce a violation (delete the `aws_s3_bucket_server_side_encryption_configuration`, or set `block_public_acls = false`), and open it as a PR. The workflow runs, Conftest fails, and with branch protection on, the merge is blocked.
+2. **Green PR.** Fix or revert the change. The workflow runs again, passes, and the PR merges.
 
 Both runs leave evidence artifacts in the Actions history. Both URLs go in your capstone write-up. That pair, a block and a pass, is the clearest possible demonstration that the control works.
 
@@ -318,25 +322,25 @@ The file is committed. The history is preserved. In Chapter 6, the OSCAL compone
 
 ## Verification
 
-*   Opening a PR triggers the workflow, visible in the Actions tab.
-*   An artifact `grc-evidence-<run-id>` is attached with `plan.json`, `conftest-results.json`, `tfsec.sarif`, and `plan.txt`.
-*   Compliant code ends green; non-compliant code fails with named control IDs in the Conftest output.
+- Opening a PR triggers the workflow, visible in the Actions tab.
+- An artifact `grc-evidence-<run-id>` is attached with `plan.json`, `conftest-results.json`, `tfsec.sarif`, and `plan.txt`.
+- Compliant code ends green; non-compliant code fails with named control IDs in the Conftest output.
 
 ## Portfolio submission checklist
 
-*   \[ ] `terraform/primitives/oidc-trust/` creates the OIDC provider and role.
-*   \[ ] `.github/workflows/grc-gate.yml` committed.
-*   \[ ] `vars.AWS_ROLE_ARN` set in repo variables.
-*   \[ ] At least one workflow run in the Actions tab.
-*   \[ ] One green PR and one red PR in the repo history (capstone requirement).
+- [ ] `terraform/primitives/oidc-trust/` creates the OIDC provider and role.
+- [ ] `.github/workflows/grc-gate.yml` committed.
+- [ ] `vars.AWS_ROLE_ARN` set in repo variables.
+- [ ] At least one workflow run in the Actions tab.
+- [ ] One green PR and one red PR in the repo history (capstone requirement).
 
 ## Troubleshooting
 
-*   **`Could not assume role with OIDC: invalid identity token`.** The `sub` condition doesn't match the run. For PR runs the subject is `repo:OWNER/REPO:pull_request`; the `StringLike` with `repo:OWNER/REPO:*` covers both PR and branch runs.
-*   **`Permission denied` on terraform init.** The role needs read access to your state backend. `ReadOnlyAccess` covers a plan-only pipeline; a real apply pipeline needs a narrower, write-capable policy.
-*   **Conftest finds no policies.** `--policy` is resolved from the step's working directory. The workflow above runs the gate from the repo root and passes `policies`, so don't add a `working-directory` to that step.
-*   **OIDC fails even though the role exists.** Almost always the missing `id-token: write` permission. Check that block first.
-*   **tfsec noise.** Suppress specific rule IDs in a `.tfsec/config.yml` with a justifying comment rather than scattering `--exclude` flags. If you migrate to Trivy, the same IDs work with a `.trivyignore` file.
+- **`Could not assume role with OIDC: invalid identity token`.** The `sub` condition doesn't match the run. For PR runs the subject is `repo:OWNER/REPO:pull_request`; the `StringLike` with `repo:OWNER/REPO:*` covers both PR and branch runs.
+- **`Permission denied` on terraform init.** The role needs read access to your state backend. `ReadOnlyAccess` covers a plan-only pipeline; a real apply pipeline needs a narrower, write-capable policy.
+- **Conftest finds no policies.** `--policy` is resolved from the step's working directory. The workflow above runs the gate from the repo root and passes `policies`, so don't add a `working-directory` to that step.
+- **OIDC fails even though the role exists.** Almost always the missing `id-token: write` permission. Check that block first.
+- **tfsec noise.** Suppress specific rule IDs in a `.tfsec/config.yml` with a justifying comment rather than scattering `--exclude` flags. If you migrate to Trivy, the same IDs work with a `.trivyignore` file.
 
 ## Cleanup
 

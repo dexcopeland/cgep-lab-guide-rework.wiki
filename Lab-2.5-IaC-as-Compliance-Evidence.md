@@ -8,46 +8,48 @@ If Labs 2.3 and 2.4 were about building things correctly, this one is about maki
 
 ## Before you begin
 
-If this is your first lab, set up \[\[Getting-Started]] and \[\[Getting-Started]] first.
+If this is your first lab, set up [[Getting-Started]] and [[Getting-Started]] first.
 
 This lab is on AWS, so you need:
 
-*   A working **AWS CLI** profile. Commands below use `--profile default`; if you named your profile something else in Lab 2.3, replace `default` with that name.
-*   `sha256sum` or `shasum` on your PATH. Git Bash ships `sha256sum`; macOS ships `shasum`. The script handles either.
-*   Terraform `>= 1.6`.
-*   Optional, for the signing step at the end: **Cosign**, from https://docs.sigstore.dev/cosign/system\_config/installation/
+- A working **AWS CLI** profile. Commands below use `--profile default`; if you named your profile something else in Lab 2.3, replace `default` with that name.
+- `sha256sum` or `shasum` on your PATH. Git Bash ships `sha256sum`; macOS ships `shasum`. The script handles either.
+- Terraform `>= 1.6`.
+- Optional, for the signing step at the end: **Cosign**, from https://docs.sigstore.dev/cosign/system_config/installation/
 
 > **Windows users, read this before you start the script.** Git Bash tries to convert anything that looks like a Unix path (a leading `/`) into a Windows path. The capture script and the cleanup commands below pass things that *look* like paths but aren't, such as `file:///dev/stdin` and S3 keys. If a command fails with a mangled-looking path, re-run it with `MSYS_NO_PATHCONV=1` in front. It's the single most common Windows snag in this lab.
 
 ## Time and cost
 
-*   Time: about 45 minutes.
-*   Cost: Object Lock itself is free. You pay standard S3 rates on the few kilobytes you upload, well under a cent if you destroy the same day.
+- Time: about 45 minutes.
+- Cost: Object Lock itself is free. You pay standard S3 rates on the few kilobytes you upload, well under a cent if you destroy the same day.
 
 ## Why code is better evidence than a screenshot
 
 A screenshot of the AWS console says "I once saw this." A Terraform plan committed to git, reviewed in a pull request, and stored in a vault that refuses deletion says something much stronger: this is what was deployed, here's who reviewed it and when, and the artifact hasn't changed since. Auditors care about three properties, and it's worth holding them in your head for the rest of the course:
 
-*   **Integrity:** the evidence hasn't been altered.
-*   **Attribution:** you can tell who produced it.
-*   **Reproducibility:** anyone can regenerate or re-verify it.
+- **Integrity:** the evidence hasn't been altered.
+- **Attribution:** you can tell who produced it.
+- **Reproducibility:** anyone can regenerate or re-verify it.
 
 Code-as-evidence delivers all three. A screenshot delivers none. This lab builds the machinery that gives you all three automatically.
 
 ## Where these files live
 
-    cgep-labs/
-    ├── terraform/
-    │   └── primitives/
-    │       └── evidence-vault/     ← the Object Lock vault (you build this here)
-    │           ├── main.tf
-    │           ├── variables.tf
-    │           └── outputs.tf
-    ├── scripts/
-    │   └── capture-evidence.sh     ← the capture script (you write this here)
-    └── evidence/
-        └── lab-2-5/
-            └── receipt.json        ← the upload receipt you record
+```
+cgep-labs/
+├── terraform/
+│   └── primitives/
+│       └── evidence-vault/     ← the Object Lock vault (you build this here)
+│           ├── main.tf
+│           ├── variables.tf
+│           └── outputs.tf
+├── scripts/
+│   └── capture-evidence.sh     ← the capture script (you write this here)
+└── evidence/
+    └── lab-2-5/
+        └── receipt.json        ← the upload receipt you record
+```
 
 The vault you build in this lab is not a throwaway. It is the same evidence vault your capstone uses, so build it carefully.
 
@@ -375,8 +377,10 @@ aws s3api delete-object \
 
 You will see:
 
-    An error occurred (AccessDenied) when calling the DeleteObject operation:
-    Access Denied because object protected by object lock.
+```
+An error occurred (AccessDenied) when calling the DeleteObject operation:
+Access Denied because object protected by object lock.
+```
 
 That rejection is the proof. The lesson isn't that S3 has a feature called Object Lock; it's that your evidence is now resistant to silent tampering by an administrator who would prefer the evidence didn't exist. An auditor reading from this vault, and a pipeline writing to it, both depend on that "Access Denied." It's the technical fact underneath the words "chain of custody."
 
@@ -443,20 +447,20 @@ In COMPLIANCE mode none of this deletion would be possible; the vault would sit,
 
 ## Portfolio submission checklist
 
-*   \[ ] `terraform/primitives/evidence-vault/` deploys the Object Lock vault.
-*   \[ ] `scripts/capture-evidence.sh` is committed and executable.
-*   \[ ] `evidence/lab-2-5/receipt.json` records at least one upload with its `version_id`.
-*   \[ ] (Stretch) A Cosign signature file alongside the bundle in the vault.
-*   \[ ] Both live workspaces (vault and re-applied compliant-s3) destroyed after evidence was committed.
+- [ ] `terraform/primitives/evidence-vault/` deploys the Object Lock vault.
+- [ ] `scripts/capture-evidence.sh` is committed and executable.
+- [ ] `evidence/lab-2-5/receipt.json` records at least one upload with its `version_id`.
+- [ ] (Stretch) A Cosign signature file alongside the bundle in the vault.
+- [ ] Both live workspaces (vault and re-applied compliant-s3) destroyed after evidence was committed.
 
 ## Troubleshooting
 
-*   **`InvalidBucketState: Object Lock configuration cannot be enabled on existing buckets`.** Object Lock must be set at creation. There's no upgrade path; destroy and recreate.
-*   **Accidentally used COMPLIANCE with a long retention.** You can't shorten or remove it. The objects sit until they expire. For lab work always start with GOVERNANCE and a 1-day retention.
-*   **Clock drift.** `RetainUntilDate` is wall-clock UTC. A badly skewed laptop or runner clock makes retention math surprising. Trust the server's date.
-*   **(Windows) a path-looking argument gets mangled.** Git Bash rewrote a `/`-leading value. Re-run with `MSYS_NO_PATHCONV=1` in front, especially for `file:///...` arguments.
-*   **`Need sha256sum or shasum`.** Neither hashing tool is on your PATH. Git Bash includes `sha256sum`; on macOS `shasum` is built in. Confirm with `command -v sha256sum`.
-*   **Cosign keyless from a laptop** needs a browser to complete the login. Inside GitHub Actions it's automatic. Lab 4.4 covers the CI side.
+- **`InvalidBucketState: Object Lock configuration cannot be enabled on existing buckets`.** Object Lock must be set at creation. There's no upgrade path; destroy and recreate.
+- **Accidentally used COMPLIANCE with a long retention.** You can't shorten or remove it. The objects sit until they expire. For lab work always start with GOVERNANCE and a 1-day retention.
+- **Clock drift.** `RetainUntilDate` is wall-clock UTC. A badly skewed laptop or runner clock makes retention math surprising. Trust the server's date.
+- **(Windows) a path-looking argument gets mangled.** Git Bash rewrote a `/`-leading value. Re-run with `MSYS_NO_PATHCONV=1` in front, especially for `file:///...` arguments.
+- **`Need sha256sum or shasum`.** Neither hashing tool is on your PATH. Git Bash includes `sha256sum`; on macOS `shasum` is built in. Confirm with `command -v sha256sum`.
+- **Cosign keyless from a laptop** needs a browser to complete the login. Inside GitHub Actions it's automatic. Lab 4.4 covers the CI side.
 
 ## How this feeds the rest of the course
 
